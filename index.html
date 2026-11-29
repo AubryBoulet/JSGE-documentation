@@ -107,7 +107,7 @@ gameLoop();
       <ul>
         <li>Private methods (starting with <code>_</code> or <code>#</code>): incorrect use can crash the engine.</li>
         <li>Drawing without a <code>Scene</code>: entities and elements have no draw function of their own.</li>
-        <li>Using <code>moveCamera()</code> for scrolling: it moves the camera and its content, it is not a scrolling solution.</li>
+        <li>Using <code>moveCamera()</code> for scrolling: it moves the camera on the canvas. Use <code>camera.scrollX()</code> / <code>scrollY()</code> instead (see <a href="pages/camera.html#scrolling">Scrolling</a>).</li>
       </ul>
     </div>
   </div>

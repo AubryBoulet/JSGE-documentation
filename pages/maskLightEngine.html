@@ -21,7 +21,8 @@ lights.mask = { color: "rgba(0, 0, 0, 0.9)" };      // darkness level
 const torch = lights.addLightEmitter(500, 300, 120, "rgba(255, 170, 60, 0.25)");
 torch.x = 520;                                       // lights can move
   </code></pre>
-  <p>The mask is black and opaque by default. Lower its alpha to let part of the scene show through the darkness. Light positions are in camera coordinates.</p>
+  <p>The mask is black and opaque by default. Lower its alpha to let part of the scene show through the darkness.</p>
+  <p><strong>Scrolling.</strong> The mask is fixed on the camera: it always covers the same area of the screen. Light positions are in <strong>world coordinates</strong>, like the elements of the scene: a light placed on a wall follows the wall when the camera <a href="camera.html#scrolling">scrolls</a>. Lights outside the view are skipped. To place a light under the mouse, use <code>camera.worldMousePosition</code>.</p>
 
   <h2>Drawing above the lights</h2>
   <p>By default everything is drawn below the darkness. To keep some elements bright (a lamp, a HUD, a character carrying a torch…), give the light engine a <code>zOrder</code> and add those elements with a higher one:</p>
@@ -37,7 +38,7 @@ scene.add(lamp, 20);      // zOrder 20: drawn above the mask and the lights
     <tr><td><code>addLightEmitter(x, y, radius, color = null)</code></td><td>Creates a light and returns it. <code>color</code> is an optional CSS color used to tint the lit area, give it some transparency.</td></tr>
     <tr><td><code>removeLightEmitter(emitter)</code></td><td>Removes a light.</td></tr>
     <tr><td><code>getLightEmitters()</code></td><td>Returns the array of lights.</td></tr>
-    <tr><td><code>mask</code></td><td>Setter taking an object with any of <code>x</code>, <code>y</code>, <code>width</code>, <code>height</code> and <code>color</code> (the mask color, including its transparency). Omitted or zero values keep their current value.</td></tr>
+    <tr><td><code>mask</code></td><td>Setter taking an object with any of <code>x</code>, <code>y</code>, <code>width</code>, <code>height</code> and <code>color</code> (the mask color, including its transparency). <code>x</code> and <code>y</code> place the mask inside the camera (screen coordinates), <code>width</code> and <code>height</code> are its size; by default it covers the whole camera. Omitted values keep their current value.</td></tr>
     <tr><td><code>zOrder</code></td><td>Depth of the light layer. Elements drawn with a higher <code>zOrder</code> (<code>scene.add(element, zOrder)</code> or <code>draw(camera, zOrder)</code>) are drawn above the mask and the lights, the others below. Assign it explicitly, see below.</td></tr>
     <tr><td><code>getRenderCtx()</code></td><td>The 2D context of the canvas the lights are composed on.</td></tr>
   </table>
@@ -45,7 +46,7 @@ scene.add(lamp, 20);      // zOrder 20: drawn above the mask and the lights
   <h2>Light emitter</h2>
   <table>
     <tr><th>Property</th><th>Description</th></tr>
-    <tr><td><code>x</code>, <code>y</code></td><td>Center of the light.</td></tr>
+    <tr><td><code>x</code>, <code>y</code></td><td>Center of the light, in world coordinates.</td></tr>
     <tr><td><code>radius</code></td><td>Radius of the lit area, in pixels.</td></tr>
     <tr><td><code>color</code></td><td>Tint color of the lit area (CSS color).</td></tr>
     <tr><td><code>angleRange</code></td><td>Opening of the light in degrees. <code>360</code> (default) is a full circle, a smaller value makes a cone.</td></tr>
@@ -101,7 +102,7 @@ const dot = Element.create({ sprite: dotSprite, position: { x: 492, y: 292 } });
 scene.add(dot, 20);
 
 cam.onUpdate = () => {
-  const mouse = cam.cameraMousePosition;
+  const mouse = cam.worldMousePosition;   // world coordinates: still correct if the camera scrolls
   if (cam.isMouseOver) {
     torch.x = mouse.x;
     torch.y = mouse.y;

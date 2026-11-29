@@ -12,7 +12,7 @@
   <p class="lead">The base class of interface widgets such as <a href="button.html">Button</a>. It draws a styled rectangle with an optional text, tracks the mouse, and fires events. Everything described here is available on every gadget.</p>
 
   <h2>Using a gadget</h2>
-  <p>A gadget is drawn through a <a href="scene.html">Scene</a>, or with <code>gadget.draw(camera, zOrder = 0)</code> on every frame. Its <code>position</code> is in camera coordinates and its <code>dimension</code> is its size.</p>
+  <p>A gadget is drawn through a <a href="scene.html">Scene</a>, or with <code>gadget.draw(camera, zOrder = 0)</code> on every frame. Its <code>position</code> is in world coordinates (the same as camera coordinates while the camera is not <a href="camera.html#scrolling">scrolled</a>) and its <code>dimension</code> is its size.</p>
   <pre><code class="language-js">
 scene.add(gadget);
 gadget.backgroundColor = "#4cc9f0";
@@ -20,7 +20,7 @@ gadget.borderRadius = [12];
 gadget.hoverStyle = { backgroundColor: "#90e0ef" };
 gadget.onClick = () => console.log("clicked");
   </code></pre>
-  <p>Gadgets listen to the mouse through their camera: they react while <code>camera.isMouseOver</code> is true, within a margin of about 8 pixels around their rectangle. If several gadgets overlap, only the first one created receives the press and the click.</p>
+  <p>Gadgets listen to the mouse through their camera: they react while <code>camera.isMouseOver</code> is true, within a margin of about 8 pixels around their rectangle. The test uses <code>camera.worldMousePosition</code>, so a gadget keeps reacting where it is drawn when the camera scrolls. If several gadgets overlap, only the first one created receives the press and the click.</p>
 
   <h2>Mouse events</h2>
   <p>Assign a function to the property. Each property can hold one function.</p>

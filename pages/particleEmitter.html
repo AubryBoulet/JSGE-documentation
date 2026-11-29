@@ -22,7 +22,7 @@ fire.startEmission();
 scene.add(fire, 1);       // drawn above z-order 0
 // or, without a scene: fire.draw(camera) every frame
   </code></pre>
-  <p>An emitter draws nothing until <code>startEmission()</code> is called. By default it stops by itself after one second. Particles are small colored squares managed by the emitter (you never create one yourself): once emitted they live in camera space, so moving the emitter does not move particles that are already flying. A particle disappears when its lifetime is over or when it reaches an edge of the camera.</p>
+  <p>An emitter draws nothing until <code>startEmission()</code> is called. By default it stops by itself after one second. Particles are small colored squares managed by the emitter (you never create one yourself): once emitted they live in world space, so moving the emitter does not move particles that are already flying, and they follow the camera <a href="camera.html#scrolling">scrolling</a> like any element. A particle disappears when its lifetime is over or when it leaves the camera view.</p>
 
   <h2>Methods</h2>
   <table>
