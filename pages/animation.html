@@ -14,8 +14,8 @@
 
   <h2>Usage</h2>
   <pre><code class="language-js">
-// 1. Load the sprite sheet with animate = true
-const sheet = await Sprite.load("images/hero-sheet.png", true);
+// 1. Load the sprite sheet with animate: true
+const sheet = await Sprite.load({ src: "images/hero-sheet.png", animate: true });
 
 // 2. Describe the grid: 2 rows of 4 frames
 sheet.animations.row = 2;
@@ -39,12 +39,33 @@ hero.currentAnimation = "idle";
     <tr><th>Name</th><th>Description</th></tr>
     <tr><td><code>row</code>, <code>column</code></td><td>Number of rows and columns of the sprite sheet. Setting them recomputes the size of a frame.</td></tr>
     <tr><td><code>frameWidth</code>, <code>frameHeight</code></td><td>Size of a frame in pixels. Computed from the image and the grid, but you can set them.</td></tr>
-    <tr><td><code>createAnimationFrames(startFrame, endFrame, animationName, frameRate = 1, frameWidth, frameHeight)</code></td><td>Declares an animation made of the frames from <code>startFrame</code> to <code>endFrame</code> (both included). The optional sizes override the default frame size for this animation.</td></tr>
-    <tr><td><code>setAnimationFrameHitBox(animationName, startWidth, endWidth, startHeight, endHeight)</code></td><td>Sets the hit box of an animation, in pixels inside a frame. It is used for entity collisions and for landing on elements with gravity. The default hit box covers the whole frame.</td></tr>
+    <tr><td><code>frameRate</code></td><td>Default frame rate of the sheet (<code>1</code>), used by the animations declared without their own <code>frameRate</code>.</td></tr>
+    <tr><td><code>createAnimationFrames(startFrame, endFrame, animationName, frameRate, frameWidth, frameHeight)</code></td><td>Declares an animation made of the frames from <code>startFrame</code> to <code>endFrame</code> (both included). <code>frameRate</code> defaults to the <code>frameRate</code> of the sheet. The optional sizes override the default frame size for this animation.</td></tr>
+    <tr><td><code>setAnimationFrameHitBox(animationName, startWidth, endWidth, startHeight, endHeight)</code></td><td>Sets the hit box of an animation, in pixels inside a frame. It is used for collisions (with entities and with <code>GameElement.onCollision</code>) and for landing on elements with gravity. The default hit box covers the whole frame.</td></tr>
     <tr><td><code>getAnimationFrame(animationName)</code></td><td>Returns a copy of the animation data (<code>frames</code>, <code>frameRate</code>, <code>frameWidth</code>, <code>frameHeight</code>, <code>frameHitBox</code>…). Throws an error for an unknown name. This is what <code>entity.currentAnimation</code> uses.</td></tr>
     <tr><td><code>deleteAnimationFrames(animationName)</code></td><td>Removes a declared animation.</td></tr>
     <tr><td><code>image</code></td><td>The sprite sheet image.</td></tr>
+    <tr><td><code>toJSON()</code></td><td>Returns the sheet in the format of the <code>animations</code> option below.</td></tr>
   </table>
+
+  <h2 id="option">The animations option</h2>
+  <p>Instead of the four steps above, <code>Sprite.load()</code> and <code>Sprite.create()</code> accept an <code>animations</code> option describing the whole sheet. It is applied once the image is loaded, and implies <code>animate: true</code>. The entity then picks its animation with the <code>currentAnimation</code> option.</p>
+  <pre><code class="language-js">
+const sheet = await Sprite.load({
+  src: "images/hero-sheet.png",
+  animations: {
+    row: 2, column: 4,           // grid (default 1 and 1)
+    frameRate: 10,               // default frameRate of the animations (default 1)
+    list: [
+      { name: "idle", start: 0, end: 3 },                    // frameRate 10, from the sheet
+      { name: "run", start: 4, end: 7, frameRate: 5,
+        hitBox: { startWidth: 16, endWidth: 48, startHeight: 8, endHeight: 64 } }
+    ]
+  }
+});
+const hero = Entity.create({ sprite: sheet, currentAnimation: "idle" });
+  </code></pre>
+  <p>In <code>list</code>, only <code>name</code>, <code>start</code> and <code>end</code> are required. <code>frameWidth</code> and <code>frameHeight</code> override the frame size of one animation, <code>hitBox</code> is the same as <code>setAnimationFrameHitBox()</code>. This is also the format used in <a href="project.html">project files</a>.</p>
 
   <h2>Hit boxes</h2>
   <p>A character is rarely as wide as its frame. Shrink the hit box so that collisions match the drawing:</p>
@@ -60,7 +81,7 @@ sheet.animations.setAnimationFrameHitBox("idle", 16, 48, 8, 64);
 import { Camera, Sprite, Scene, Entity } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
 
 const canvas = document.querySelector("#gameCanvas");
-const cam = new Camera({ canvas, position: { x: 0, y: 0 }, dimensions: { width: 800, height: 400 }, backgroundColor: "#222" });
+const cam = Camera.create({ canvas, position: { x: 0, y: 0 }, dimensions: { width: 800, height: 400 }, backgroundColor: "#222" });
 
 // A sprite sheet drawn by code: 4 columns x 2 rows of 60x60 frames
 const sheetCanvas = document.createElement("canvas");
@@ -85,7 +106,7 @@ for (let i = 0; i < 8; i++) {
   g.restore();
 }
 
-const sheet = await Sprite.load(sheetCanvas.toDataURL(), true);
+const sheet = await Sprite.load({ src: sheetCanvas.toDataURL(), animate: true });
 sheet.animations.row = 2;
 sheet.animations.column = 4;
 sheet.animations.createAnimationFrames(0, 3, "pulse", 8);
@@ -94,7 +115,7 @@ sheet.animations.createAnimationFrames(4, 7, "spin", 5);
 const hero = Entity.create({ sprite: sheet, position: { x: 310, y: 110 }, scale: 3 });
 hero.currentAnimation = "pulse";
 
-const scene = new Scene();
+const scene = Scene.create();
 scene.add(hero);
 
 let current = "pulse";

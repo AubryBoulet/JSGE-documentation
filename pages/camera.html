@@ -15,21 +15,28 @@
   <pre><code class="language-js">
 import { Camera } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
 
-const cam = new Camera({
+const cam = Camera.create({
   canvas: document.querySelector("#gameCanvas"),
   position: { x: 0, y: 0 },
   dimensions: { width: 1000, height: 600 },
-  backgroundColor: "black"
-}, 60);   // optional second argument: target FPS
+  backgroundColor: "black",
+  targetFPS: 60
+});
   </code></pre>
   <table>
-    <tr><th>Parameter</th><th>Default</th><th>Description</th></tr>
-    <tr><td><code>canvas</code></td><td>–</td><td>The canvas <em>element</em> (<code>HTMLCanvasElement</code>) the camera renders to. An error is thrown otherwise.</td></tr>
-    <tr><td><code>position</code></td><td><code>{x:0, y:0}</code></td><td>Where the camera is drawn on the canvas.</td></tr>
+    <tr><th>Option</th><th>Default</th><th>Description</th></tr>
+    <tr><td><code>canvas</code></td><td>–</td><td>The canvas <em>element</em> (<code>HTMLCanvasElement</code>) the camera renders to. An error is thrown otherwise. Not needed for a child camera, which uses the canvas of its parent.</td></tr>
+    <tr><td><code>parent</code></td><td><code>null</code></td><td>A parent camera: the new camera becomes a <a href="#child-cameras">child camera</a> drawn inside it.</td></tr>
+    <tr><td><code>position</code></td><td><code>{x:0, y:0}</code></td><td>Where the camera is drawn on the canvas (inside its parent for a child camera).</td></tr>
     <tr><td><code>dimensions</code></td><td><code>{width:100, height:100}</code></td><td>Size of the camera view.</td></tr>
     <tr><td><code>backgroundColor</code></td><td><code>null</code></td><td>Any CSS color. Without a background the camera is transparent.</td></tr>
     <tr><td><code>backgroundImage</code></td><td><code>null</code></td><td>Path or URL of a background image.</td></tr>
-    <tr><td>2nd argument <code>targetFPS</code></td><td><code>60</code></td><td>Frames per second the camera tries to stabilize on.</td></tr>
+    <tr><td><code>backgroundImageFillStyle</code></td><td><code>"fill"</code></td><td><code>"fill"</code> stretches the image to the camera size, <code>"imageSize"</code> keeps its own size.</td></tr>
+    <tr><td><code>backgroundImageLoop</code></td><td><code>false</code></td><td>Repeat the image as a tiled pattern covering the whole camera.</td></tr>
+    <tr><td><code>backgroundImageVelocity</code></td><td>–</td><td><code>{x, y}</code>: pixels the background image moves on each new frame.</td></tr>
+    <tr><td><code>targetFPS</code></td><td><code>60</code></td><td>Frames per second the camera tries to stabilize on. A child camera always uses the value of its parent.</td></tr>
+    <tr><td><code>onUpdate</code>, <code>postProcess</code>, <code>onMouseMove</code></td><td>–</td><td>Callbacks, see <a href="#properties">Properties and callbacks</a>. They can also be assigned later.</td></tr>
+    <tr><td><code>name</code></td><td><code>null</code></td><td>A name for the camera.</td></tr>
   </table>
 
   <h2>The frame cycle</h2>
@@ -55,10 +62,12 @@ mainLoop();
     <tr><td><code>moveCamera(position, mode = "relative")</code></td><td>Moves the camera and its content on the canvas. <code>mode</code> is <code>"relative"</code> (add the offset) or <code>"absolute"</code>. It is not a scrolling solution: use <code>scrollX()</code> / <code>scrollY()</code>.</td></tr>
     <tr><td><code>drawCameraBorder(color)</code></td><td>Draws the outline of the camera directly on the canvas, handy to debug a camera layout. Call it after the <code>flipBuffer()</code> of the camera (of the parent camera for a child camera), otherwise the camera image covers it.</td></tr>
     <tr><td><code>initMaskLightEngine()</code></td><td>Enables lighting on this camera and returns the <a href="maskLightEngine.html">light engine</a>.</td></tr>
-    <tr><td><code>Camera.createChildCamera(parent, position, dimensions, backgroundColor, backgroundImage)</code></td><td>Static. Creates a camera inside another one and returns it (see below).</td></tr>
+    <tr><td><code>deleteCamera(camera)</code></td><td>Removes a camera from <code>Camera.cameras</code>: it stops receiving mouse events. Call it on a camera you no longer use.</td></tr>
+    <tr><td><code>Camera.create(options)</code></td><td>Static. Creates a camera, or a child camera with the <code>parent</code> option.</td></tr>
+    <tr><td><code>toJSON()</code></td><td>Returns the options of <code>Camera.create()</code> describing the camera, the parent given by its name. The canvas and the callbacks are not included: <a href="project.html">Project</a> handles them.</td></tr>
   </table>
 
-  <h2>Properties and callbacks</h2>
+  <h2 id="properties">Properties and callbacks</h2>
   <table>
     <tr><th>Name</th><th>Description</th></tr>
     <tr><td><code>position</code>, <code>dimensions</code></td><td>Position on the canvas and size of the camera. For a child camera, <code>position</code> is relative to its parent.</td></tr>
@@ -72,15 +81,16 @@ mainLoop();
     <tr><td><code>backgroundImageLoop</code></td><td>Boolean. <code>true</code>: the image is repeated as a tiled pattern covering the whole camera. <code>false</code>: the image is drawn once.</td></tr>
     <tr><td><code>backgroundImagePosition</code></td><td><code>{x, y}</code>: offset of the background image in the camera. With <code>backgroundImageLoop</code>, it shifts the tiled pattern.</td></tr>
     <tr><td><code>backgroundImageVelocity</code></td><td><code>{x, y}</code>: pixels added to <code>backgroundImagePosition</code> on each new frame, to make the background move.</td></tr>
-    <tr><td><code>targetFPS</code></td><td>Write the wanted FPS. Reading returns the interval between frames, in milliseconds.</td></tr>
+    <tr><td><code>targetFPS</code></td><td>The number of frames per second the camera tries to stabilize on.</td></tr>
     <tr><td><code>toleranceDelta</code></td><td>Milliseconds of tolerance used to decide a new frame is due (2 by default), to absorb the imprecision of <code>requestAnimationFrame</code>.</td></tr>
     <tr><td><code>onUpdate</code></td><td>Function called on every new frame, just before drawing. The right place for game logic.</td></tr>
     <tr><td><code>postProcess</code></td><td>Function called with the camera after everything is drawn, before the frame reaches the canvas. Anything drawn on <code>cameraCtx</code> there ends up on top of the scene: HUD, filters…</td></tr>
-    <tr><td><code>onMouseMouve</code></td><td>Function called with the mouse position when the mouse moves over the camera. (Spelled this way in the engine.)</td></tr>
+    <tr><td><code>onMouseMove</code></td><td>Function called with <code>cameraMousePosition</code> when the mouse moves over the camera.</td></tr>
     <tr><td><code>cameraMousePosition</code></td><td>Read-only <code>{x, y}</code>: the last mouse position over the camera, relative to it (screen coordinates, scrolling ignored). It keeps its last value when the mouse leaves the camera, so check <code>isMouseOver</code> first.</td></tr>
     <tr><td><code>worldMousePosition</code></td><td>Read-only <code>{x, y}</code>: the same position in world coordinates, i.e. <code>cameraMousePosition</code> plus <code>scroll</code>. Use it to interact with the elements of the scene.</td></tr>
     <tr><td><code>isMouseOver</code></td><td>Read-only boolean: <code>true</code> while the mouse is over the camera.</td></tr>
-    <tr><td><code>Camera.cameras</code></td><td>Static: every camera created so far.</td></tr>
+    <tr><td><code>name</code></td><td>Name of the camera (string or <code>null</code>).</td></tr>
+    <tr><td><code>Camera.cameras</code></td><td>Static: every camera created so far, minus the ones removed with <code>deleteCamera()</code>.</td></tr>
   </table>
   <p><strong>Mouse position.</strong> The camera works out the mouse position from the position and the size of the canvas on the page, so it stays correct wherever the canvas is placed, and even if CSS scales it. Use <code>isMouseOver</code> to know whether the mouse is currently over the camera.</p>
 
@@ -103,8 +113,17 @@ cam.scrollX(player.position.x - cam.dimensions.width / 2, "absolute");   // foll
     <li>Scroll values are rounded to the pixel when drawing, so sprites stay sharp.</li>
   </ul>
 
-  <h2>Child cameras</h2>
-  <p><code>Camera.createChildCamera(parent, position, dimensions, backgroundColor, backgroundImage)</code> creates a camera inside a parent camera. Its <code>position</code> is relative to the parent, and it must fit inside it (an error is thrown otherwise). The parent clears its children, and they are rendered with it on every frame. A child camera clears its own buffer but never the main canvas. Each child camera has its own <code>scroll</code>, independent from its parent’s, and its mouse position (<code>cameraMousePosition</code>, <code>isMouseOver</code>) is computed from its <code>canvasPosition</code>.</p>
+  <h2 id="child-cameras">Child cameras</h2>
+  <p>Give a <code>parent</code> to <code>Camera.create()</code> to create a camera inside another one:</p>
+  <pre><code class="language-js">
+const minimap = Camera.create({
+  parent: cam,
+  position: { x: 20, y: 20 },
+  dimensions: { width: 200, height: 120 },
+  backgroundColor: "#1d3557"
+});
+  </code></pre>
+  <p>The <code>canvas</code> option is not needed: a child camera draws on the canvas of its parent, and uses its <code>targetFPS</code>. Its <code>position</code> is relative to the parent, and it must fit inside it (an error is thrown otherwise). The parent clears its children, and they are rendered with it on every frame. A child camera clears its own buffer but never the main canvas. Each child camera has its own <code>scroll</code>, independent from its parent’s, and its mouse position (<code>cameraMousePosition</code>, <code>isMouseOver</code>) is computed from its <code>canvasPosition</code>.</p>
   <p>A child camera is drawn inside its parent camera’s canvas, after the parent’s own elements and lights, and just before <code>postProcess</code>. It therefore covers whatever the parent drew behind it, and anything drawn in the parent’s <code>postProcess</code> ends up on top of it. Child cameras are handy for minimaps, split views, UI panels or parallax layers.</p>
 
   <h2>Lighting</h2>
@@ -119,25 +138,27 @@ import { Camera, Sprite, Scene, Entity, Button } from "https://cdn.jsdelivr.net/
 const canvas = document.querySelector("#gameCanvas");
 
 // Main camera, with a black background
-const cam = new Camera({ canvas, position: { x: 0, y: 0 }, dimensions: { width: 1000, height: 600 }, backgroundColor: "#000" });
+const cam = Camera.create({ canvas, position: { x: 0, y: 0 }, dimensions: { width: 1000, height: 600 }, backgroundColor: "#000" });
 
 // Child camera: a 600x400 window, 200px from the left and 100px from the top.
 // It is drawn inside the main camera, on top of its elements.
-const childCam = Camera.createChildCamera(cam, { x: 200, y: 100 }, { width: 600, height: 400 }, "#1d3557");
+const childCam = Camera.create({ parent: cam, position: { x: 200, y: 100 }, dimensions: { width: 600, height: 400 }, backgroundColor: "#1d3557" });
 
 let showOverlap = true;
 
-const squareSprite = Sprite.create(40, 40);
+const squareSprite = Sprite.create({ dimensions: { width: 40, height: 40 } });
 squareSprite.ctx.fillStyle = "#e63946";
 squareSprite.ctx.fillRect(0, 0, 40, 40);
 const square = Entity.create({ sprite: squareSprite, position: { x: 480, y: 280 } });
 
-const toggleButton = Button.create("Toggle Post Process", { width: 200, height: 40 }, { x: 10, y: 10 });
-toggleButton.onClick = () => {
-  showOverlap = !showOverlap;
-};
+const toggleButton = Button.create({
+  value: "Toggle Post Process",
+  dimensions: { width: 200, height: 40 },
+  position: { x: 10, y: 10 },
+  onClick: () => { showOverlap = !showOverlap; }
+});
 
-const scene = new Scene();
+const scene = Scene.create();
 scene.add(square);
 scene.add(toggleButton);
 
@@ -182,36 +203,40 @@ mainLoop();
   <p>A world three times wider than the camera. Move the mouse near the left or right edge to scroll. The yellow marker follows <code>worldMousePosition</code>, the button stays at its place in the world and still reacts to the mouse, and the HUD drawn in <code>postProcess</code> does not scroll.</p>
   <div class="demo" data-title="Scrolling" data-width="1000" data-height="600">
 <script type="text/plain">
-import { Camera, Sprite, Scene, Element, Button } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
+import { Camera, Sprite, Scene, GameElement, Button } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
 
 const canvas = document.querySelector("#gameCanvas");
-const cam = new Camera({ canvas, position: { x: 0, y: 0 }, dimensions: { width: 1000, height: 600 }, backgroundColor: "#14213d" });
+const cam = Camera.create({ canvas, position: { x: 0, y: 0 }, dimensions: { width: 1000, height: 600 }, backgroundColor: "#14213d" });
 const WORLD_WIDTH = 3000;
 
 // The world: one column of blocks every 150 pixels, colored along the way
-const scene = new Scene();
+const scene = Scene.create();
 for (let x = 0; x < WORLD_WIDTH; x += 150) {
-  const block = Sprite.create(100, 60);
+  const block = Sprite.create({ dimensions: { width: 100, height: 60 } });
   block.ctx.fillStyle = `hsl(${x / 10}, 70%, 55%)`;
   block.ctx.fillRect(0, 0, 100, 60);
   block.ctx.fillStyle = "#000";
   block.ctx.font = "20px sans-serif";
   block.ctx.fillText(`x=${x}`, 8, 36);
-  scene.add(Element.create({ sprite: block, position: { x, y: 400 } }));
+  scene.add(GameElement.create({ sprite: block, position: { x, y: 400 } }));
 }
 
 // A button placed far in the world: visible once scrolled
-const button = Button.create("World button", { width: 220, height: 50 }, { x: 1800, y: 200 });
-button.textAlign = "center";
-button.hoverStyle = { backgroundColor: "#ffd166" };
-button.onClick = () => { button.value = "Clicked!"; };
+const button = Button.create({
+  value: "World button",
+  dimensions: { width: 220, height: 50 },
+  position: { x: 1800, y: 200 },
+  textAlign: "center",
+  hoverStyle: { backgroundColor: "#ffd166" },
+  onClick: () => { button.value = "Clicked!"; }
+});
 scene.add(button);
 
 // Marker following the mouse, in world coordinates
-const markerSprite = Sprite.create(16, 16);
+const markerSprite = Sprite.create({ dimensions: { width: 16, height: 16 } });
 markerSprite.ctx.fillStyle = "#ffd166";
 markerSprite.ctx.fillRect(0, 0, 16, 16);
-const marker = Element.create({ sprite: markerSprite, position: { x: 0, y: 0 } });
+const marker = GameElement.create({ sprite: markerSprite, position: { x: 0, y: 0 } });
 scene.add(marker, 5);
 
 cam.onUpdate = () => {

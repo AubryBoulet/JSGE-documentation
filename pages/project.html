@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Project – JSGE Documentation</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+  <h1>Project</h1>
+  <p class="lead">A project gathers sprites, cameras and scenes so they can be saved to a JSON file and loaded back. Your game code then only holds the logic, and finds its objects by name.</p>
+  <p>A project file describes the initial state of the objects: the options given to their <code>create()</code>. It is not a save game: the state of a running game (current animation frame, running particles…) is not stored.</p>
+
+  <h2>Loading a project</h2>
+  <pre><code class="language-js">
+import { Project } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
+
+const project = await Project.load("./level1.json", {
+  canvas: document.querySelector("#gameCanvas"),
+  handlers: { update, drawHud }          // functions named in the file
+});
+const scene = project.startScene;        // or project.scene("game")
+const cam = scene.camera;                // the camera named in the file
+const bird = scene.get("bird");
+
+function update() { /* called by the camera on every frame */ }
+function drawHud(camera) { /* … */ }
+  </code></pre>
+  <p><code>Project.load()</code> is asynchronous: it resolves once every sprite image is loaded. It accepts the URL of a JSON file, or an object that is already parsed.</p>
+  <table>
+    <tr><th>Option</th><th>Default</th><th>Description</th></tr>
+    <tr><td><code>canvas</code></td><td>–</td><td>The canvas of the cameras, or <code>{ cameraName: canvas }</code> when the cameras draw on different canvases. Child cameras use the canvas of their parent.</td></tr>
+    <tr><td><code>handlers</code></td><td><code>{}</code></td><td>The callbacks named in the file, as <code>{ name: function }</code>. See <a href="#handlers">Callbacks</a>.</td></tr>
+    <tr><td><code>baseUrl</code></td><td>the file URL</td><td>URL the image paths are relative to. For an object, the page URL.</td></tr>
+  </table>
+
+  <h2>Exporting a project</h2>
+  <pre><code class="language-js">
+const project = Project.create({
+  cameras: [cam],
+  scenes: [menu, game],
+  startScene: menu,
+  handlers: { update, drawHud },
+  baseUrl: "./level1.json"               // where the file will be saved
+});
+const text = JSON.stringify(project, null, 2);   // calls project.toJSON()
+  </code></pre>
+  <table>
+    <tr><th>Option</th><th>Default</th><th>Description</th></tr>
+    <tr><td><code>sprites</code></td><td><code>[]</code></td><td>Sprites to export. The sprites used by the objects of the scenes are added automatically.</td></tr>
+    <tr><td><code>cameras</code></td><td><code>[]</code></td><td>Cameras to export. The parent of a child camera is added automatically.</td></tr>
+    <tr><td><code>scenes</code></td><td><code>[]</code></td><td>Scenes to export, with their entities, elements, buttons, text areas and particle emitters. The camera of each scene is added automatically.</td></tr>
+    <tr><td><code>startScene</code></td><td>the first scene</td><td>The scene the game starts with: one of the <code>scenes</code>.</td></tr>
+    <tr><td><code>handlers</code></td><td><code>{}</code></td><td>Callbacks by name: a callback found here is written as its name.</td></tr>
+    <tr><td><code>baseUrl</code></td><td>the page URL</td><td>URL where the JSON file will be stored: the image paths are written relative to it.</td></tr>
+    <tr><td><code>defaults</code></td><td><code>false</code></td><td>Also write the options that have their default value. See <a href="#defaults">Default values</a>.</td></tr>
+  </table>
+  <p>Sprites, cameras and the start scene are referenced by name in the file. Those without a name get one when exporting (<code>sprite1</code>, <code>camera1</code>, <code>scene1</code>…). Two different sprites, cameras or scenes with the same name are an error.</p>
+
+  <h2>The file</h2>
+  <pre><code class="language-js">
+{
+  "format": "jsge",
+  "version": 1,
+  "startScene": "game",
+  "sprites": [
+    { "name": "pipe", "src": "assets/pipe.png" },
+    { "name": "bird", "src": "assets/bird.png",
+      "animations": { "column": 4, "list": [{ "name": "flap", "start": 0, "end": 3, "frameRate": 5 }] } }
+  ],
+  "cameras": [
+    { "name": "main", "dimensions": { "width": 480, "height": 720 }, "backgroundColor": "#7ec8e3",
+      "onUpdate": "update", "postProcess": "drawHud" }
+  ],
+  "scenes": [
+    { "name": "game", "camera": "main", "script": "scripts/game.js", "objects": [
+      { "type": "Entity", "zOrder": 0, "name": "pipeTop1", "sprite": "pipe", "flippedY": true },
+      { "type": "Entity", "zOrder": 1, "name": "bird", "sprite": "bird", "position": { "x": 110, "y": 320 },
+        "scale": 0.8, "physic": true, "currentAnimation": "flap" },
+      { "type": "GameElement", "zOrder": 2, "name": "coin", "sprite": "pipe", "assigns": { "value": 10 } }
+    ] }
+  ]
+}
+  </code></pre>
+  <ul>
+    <li><strong>Sprites</strong> hold the options of <code>Sprite.load()</code>, with the <a href="animation.html#option"><code>animations</code></a> option for sprite sheets.</li>
+    <li><strong>Cameras</strong> hold the options of <code>Camera.create()</code>. A child camera has <code>"parent": "cameraName"</code>.</li>
+    <li><strong>Scenes</strong> have a <code>name</code>, the name of the <code>camera</code> that draws them and the path of their <code>script</code> (kept for the visual editor, see <a href="scene.html#options">Scene options</a>). <code>startScene</code> names the scene the game starts with: the first scene when it is left out.</li>
+    <li><strong>Scene objects</strong> hold the options of their <code>create()</code>, plus <code>type</code> (<code>Entity</code>, <code>GameElement</code>, <code>Button</code>, <code>TextArea</code> or <code>ParticleEmitter</code>) and <code>zOrder</code>. <code>sprite</code> is a sprite name. <code>assigns</code> holds the properties added with <code>assign()</code> (JSON values only, functions are skipped).</li>
+  </ul>
+  <p>The file can be written by hand: every option left out takes its default value. An error tells where the problem is, for example <code>Project.load: scenes[0].objects[3] ("player"): sprite "hero" not found</code>.</p>
+
+  <h2 id="handlers">Callbacks</h2>
+  <p>Functions cannot be stored in JSON. A callback is written as a name (<code>"onClick": "start"</code>) and the game gives the functions with the <code>handlers</code> option. A name missing from the handlers is ignored, with a warning. On export, a callback that is not in the handlers is not written, with a warning too.</p>
+  <p>The callbacks handled are <code>onUpdate</code>, <code>postProcess</code> and <code>onMouseMove</code> for cameras, <code>onCollision</code> for elements, and <code>onClick</code>, <code>onPress</code>, <code>onMouseEnter</code>, <code>onMouseLeave</code>, <code>onMouseOver</code> for buttons and text areas.</p>
+
+  <h2>Image paths</h2>
+  <p>Image paths (sprite <code>src</code>, camera and button <code>backgroundImage</code>) are relative to the JSON file, like in CSS. A project in <code>levels/level1.json</code> with <code>"src": "../assets/hero.png"</code> loads <code>assets/hero.png</code>, wherever the page is. Full URLs and <code>data:</code> URLs are kept as they are.</p>
+
+  <h2 id="defaults">Default values</h2>
+  <p>To keep files short, <code>toJSON()</code> only writes the options whose value differs from the default: an entity with <code>scale: 1</code> has no <code>scale</code> in the file. An object option is written whole as soon as one of its values differs: <code>position</code> always has both <code>x</code> and <code>y</code>. With <code>Project.create({ …, defaults: true })</code>, every option is written.</p>
+  <p>The <code>toJSON()</code> method of each class (<code>entity.toJSON()</code>, <code>camera.toJSON()</code>…) always returns every option.</p>
+
+  <h2>Methods and properties</h2>
+  <table>
+    <tr><th>Name</th><th>Description</th></tr>
+    <tr><td><code>Project.create(options)</code></td><td>Static. Creates a project from existing objects, to export them.</td></tr>
+    <tr><td><code>Project.load(source, options)</code></td><td>Static, asynchronous. Loads a file (URL) or an object and creates its sprites, cameras and scenes. Returns a promise of the project.</td></tr>
+    <tr><td><code>toJSON()</code></td><td>Returns the project as an object, ready for <code>JSON.stringify()</code>.</td></tr>
+    <tr><td><code>sprite(name)</code>, <code>camera(name)</code>, <code>scene(name)</code></td><td>Return the object with this name, or <code>null</code>. For the objects of a scene, use <code>scene.get(name)</code>.</td></tr>
+    <tr><td><code>sprites</code>, <code>cameras</code>, <code>scenes</code></td><td>Copies of the lists of the project.</td></tr>
+    <tr><td><code>startScene</code></td><td>The scene the game starts with: the one named in the file, else the first scene (<code>null</code> without scenes).</td></tr>
+    <tr><td><code>handlers</code>, <code>baseUrl</code>, <code>defaults</code></td><td>Same as the options.</td></tr>
+    <tr><td><code>Project.FORMAT</code>, <code>Project.VERSION</code></td><td>Static. <code>"jsge"</code> and the newest file version this engine reads (<code>1</code>).</td></tr>
+  </table>
+
+  <h2>Limits</h2>
+  <ul>
+    <li>Not exported: the drawing of a sprite made with <code>Sprite.create()</code> (only its size, with a warning), the collisions registered with <code>addColisionWithEntity()</code>, text gradients, gadget transitions and the light engine.</li>
+    <li><a href="text.html">Texts</a> are not part of project files for now.</li>
+    <li>An object placed in two scenes is exported twice, and loaded as two objects.</li>
+  </ul>
+
+  <h2>Try it</h2>
+  <p>The project below is an object passed to <code>Project.load()</code>. Edit it (positions, angles, colors…) and press Run. The images are drawn by code and given as data URLs, since the example has no files. Click the button to see the exported scene.</p>
+  <div class="demo" data-title="Project.load and toJSON" data-width="800" data-height="450">
+<script type="text/plain">
+import { Project } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
+
+// Images drawn by code, as data URLs (a real project uses image files)
+function image(width, height, draw) {
+  const c = document.createElement("canvas");
+  c.width = width; c.height = height;
+  draw(c.getContext("2d"));
+  return c.toDataURL();
+}
+const blade = image(120, 16, (ctx) => { ctx.fillStyle = "#f1faee"; ctx.fillRect(0, 0, 120, 16); });
+const tower = image(30, 160, (ctx) => { ctx.fillStyle = "#a8dadc"; ctx.fillRect(0, 0, 30, 160); });
+const ground = image(800, 70, (ctx) => { ctx.fillStyle = "#2a9d8f"; ctx.fillRect(0, 0, 800, 70); });
+
+const json = {
+  format: "jsge", version: 1,
+  sprites: [
+    { name: "blade", src: blade },
+    { name: "tower", src: tower },
+    { name: "ground", src: ground }
+  ],
+  cameras: [
+    { name: "main", dimensions: { width: 800, height: 450 }, backgroundColor: "#1d3557", onUpdate: "update", postProcess: "showJSON" }
+  ],
+  scenes: [
+    { name: "windmill", camera: "main", objects: [
+      { type: "GameElement", name: "tower", sprite: "tower", position: { x: 185, y: 220 } },
+      { type: "Entity", zOrder: 1, name: "blade1", sprite: "blade", position: { x: 200, y: 212 }, origin: { x: 0, y: 8 } },
+      { type: "Entity", zOrder: 1, name: "blade2", sprite: "blade", position: { x: 200, y: 212 }, origin: { x: 0, y: 8 }, angle: 120 },
+      { type: "Entity", zOrder: 1, name: "blade3", sprite: "blade", position: { x: 200, y: 212 }, origin: { x: 0, y: 8 }, angle: 240 },
+      { type: "GameElement", name: "ground", sprite: "ground", position: { x: 0, y: 380 } },
+      { type: "Button", zOrder: 2, name: "export", value: "Export the scene", position: { x: 20, y: 20 },
+        dimensions: { width: 200, height: 36 }, onClick: "exportScene" }
+    ] }
+  ]
+};
+
+let exported = [];
+const handlers = {
+  update() {
+    ["blade1", "blade2", "blade3"].forEach((name) => scene.get(name).rotate(1.5));
+  },
+  exportScene() {
+    // Only the values that differ from the defaults are written
+    const objects = Project.create({ scenes: [scene], handlers }).toJSON().scenes[0].objects;
+    exported = [];
+    objects.filter((obj) => obj.type !== "Button").forEach((obj) => {
+      const text = JSON.stringify(obj);
+      for (let i = 0; i < text.length; i += 56) exported.push((i ? "  " : "") + text.slice(i, i + 56));
+    });
+  },
+  showJSON(camera) {
+    const ctx = camera.cameraCtx;
+    ctx.fillStyle = "white";
+    ctx.font = "12px monospace";
+    exported.forEach((line, i) => ctx.fillText(line, 360, 30 + i * 16));
+  }
+};
+
+const project = await Project.load(json, { canvas: document.querySelector("#gameCanvas"), handlers });
+const scene = project.startScene;  // "windmill", the only scene
+const cam = scene.camera;           // "main", named in the scene
+
+function mainLoop() {
+  cam.clear();
+  scene.draw();                     // in its own camera
+  cam.flipBuffer();
+  requestAnimationFrame(mainLoop);
+}
+mainLoop();
+</script>
+  </div>
+</main>
+<script src="../assets/nav.js"></script>
+<script src="../assets/highlight.js"></script>
+<script src="../assets/demo.js"></script>
+</body>
+</html>

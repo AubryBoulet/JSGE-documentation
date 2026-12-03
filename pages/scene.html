@@ -15,7 +15,7 @@
   <pre><code class="language-js">
 import { Scene } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
 
-const scene = new Scene();
+const scene = Scene.create();       // or Scene.create({ name: "level1", camera: cam })
 scene.add(player);            // z-order 0
 scene.add(explosion, 1);      // drawn on top of z-order 0
 scene.addArray(blocks);       // several elements at once
@@ -27,34 +27,50 @@ function mainLoop() {
   requestAnimationFrame(mainLoop);
 }
   </code></pre>
+  <h2 id="options">Options</h2>
+  <table>
+    <tr><th>Option</th><th>Default</th><th>Description</th></tr>
+    <tr><td><code>name</code></td><td><code>null</code></td><td>Name of the scene, to find it in a <a href="project.html">Project</a>.</td></tr>
+    <tr><td><code>camera</code></td><td><code>null</code></td><td>The camera the scene is drawn in when <code>draw()</code> is called without argument.</td></tr>
+    <tr><td><code>script</code></td><td><code>null</code></td><td>Path of the script module of the scene. The engine does not use it: it is kept in project files for the visual editor.</td></tr>
+  </table>
+  <p>Each option is also a property that can be read and changed later (<code>scene.camera = otherCam</code>).</p>
   <p>A scene can contain entities, elements, particle emitters and gadgets such as buttons. Elements with a higher <code>zOrder</code> are drawn on top of the others; elements sharing the same <code>zOrder</code> are drawn in the order they were added. The sorting is done when elements are added or re-ordered, not on every frame, which is why a scene performs better than drawing entities one by one with <code>entity.draw(cam)</code>.</p>
 
   <h2>Methods</h2>
   <table>
     <tr><th>Method</th><th>Description</th></tr>
-    <tr><td><code>add(element, zOrder = 0)</code></td><td>Adds an element to the scene.</td></tr>
+    <tr><td><code>Scene.create(options)</code></td><td>Static. Creates a scene. See <a href="#options">Options</a>.</td></tr>
+    <tr><td><code>add(element, zOrder = 0)</code></td><td>Adds an element to the scene. An element already in the scene is ignored, with a warning: use <code>zOrder()</code> to move it.</td></tr>
     <tr><td><code>addArray(elements, zOrder = 0)</code></td><td>Adds every element of an array (an error is thrown if it is not an array).</td></tr>
     <tr><td><code>remove(element)</code></td><td>Removes an element from the scene.</td></tr>
     <tr><td><code>zOrder(element, zOrder)</code></td><td>Changes the z-order of an element already in the scene and re-sorts the scene.</td></tr>
-    <tr><td><code>draw(camera)</code></td><td>Queues the scene on a camera for the current frame. Call it every frame, between <code>clear()</code> and <code>flipBuffer()</code>. The same scene can be drawn on several cameras.</td></tr>
+    <tr><td><code>get(name)</code></td><td>Returns the first object of the scene whose <code>name</code> matches, or <code>null</code>.</td></tr>
+    <tr><td><code>toJSON()</code></td><td>Returns <code>{ name, camera, script, objects }</code>, <code>camera</code> being the name of the camera: each object with its <code>type</code>, its <code>zOrder</code> and its own <code>toJSON()</code>. Texts are skipped. Used by <a href="project.html">Project</a>.</td></tr>
+    <tr><td><code>draw(camera)</code></td><td>Queues the scene on a camera for the current frame. Call it every frame, between <code>clear()</code> and <code>flipBuffer()</code>. Without argument, the scene is drawn in its <code>camera</code> (an error is thrown if it has none). The same scene can be drawn on several cameras.</td></tr>
   </table>
-  <p><code>Element</code> instances added to a scene are also registered as displayed elements, which entities with gravity use as ground. This is covered on the Element page.</p>
+  <p>A <a href="element.html">GameElement</a> only acts as ground for entities with gravity, and only triggers its <code>onCollision</code> callback, while it is in at least one scene. Removing it from its last scene, or calling <code>element.destroy()</code>, turns this off.</p>
+  <pre><code class="language-js">
+const player = Entity.create({ sprite, name: "player" });
+scene.add(player);
+scene.get("player") === player;   // true
+  </code></pre>
 
   <h2>Try it</h2>
   <p>Three overlapping squares. Click the canvas to rotate their z-orders with <code>scene.zOrder()</code>.</p>
   <div class="demo" data-title="Z-order in a scene" data-width="800" data-height="500">
 <script type="text/plain">
-import { Camera, Sprite, Scene, Element } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
+import { Camera, Sprite, Scene, GameElement } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
 
 const canvas = document.querySelector("#gameCanvas");
-const cam = new Camera({ canvas, position: { x: 0, y: 0 }, dimensions: { width: 800, height: 500 }, backgroundColor: "#111" });
+const cam = Camera.create({ canvas, position: { x: 0, y: 0 }, dimensions: { width: 800, height: 500 }, backgroundColor: "#111" });
 
-const scene = new Scene();
+const scene = Scene.create();
 const squares = ["#e63946", "#2a9d8f", "#e9c46a"].map((color, i) => {
-  const sprite = Sprite.create(200, 200);
+  const sprite = Sprite.create({ dimensions: { width: 200, height: 200 } });
   sprite.ctx.fillStyle = color;
   sprite.ctx.fillRect(0, 0, 200, 200);
-  const square = Element.create({ sprite, position: { x: 200 + i * 100, y: 100 + i * 60 } });
+  const square = GameElement.create({ sprite, position: { x: 200 + i * 100, y: 100 + i * 60 } });
   scene.add(square, i);        // the last one starts on top
   return square;
 });

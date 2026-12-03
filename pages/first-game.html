@@ -20,12 +20,12 @@
   </code></pre>
 
   <h2>2. Import the engine and create a camera</h2>
-  <p>The <code>Camera</code> is the “window” onto your game: it receives the canvas element, its dimensions, and a background color (or image). Its target framerate is 60 FPS by default (use <code>camera.targetFPS</code> to change it).</p>
+  <p>The <code>Camera</code> is the “window” onto your game: it receives the canvas element, its dimensions, and a background color (or image). Like every class of JSGE, it is created with a static <code>create()</code> method that takes an object of options. Its target framerate is 60 FPS by default (use the <code>targetFPS</code> option to change it).</p>
   <pre><code class="language-js">
 import { Camera, Sprite, Scene, Entity } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
 
 const canvas = document.querySelector("#gameCanvas");
-const cam = new Camera({
+const cam = Camera.create({
   canvas: canvas,
   position: { x: 0, y: 0 },
   dimensions: { width: 1000, height: 600 },
@@ -35,21 +35,21 @@ const cam = new Camera({
   <p>The <code>canvas</code> parameter is the canvas element itself, not its id.</p>
 
   <h2>3. Create sprites</h2>
-  <p><code>Sprite.create(width, height)</code> builds an empty sprite with its own 2D context, available as <code>sprite.ctx</code>. You draw on it with the usual Canvas methods, without any external image.</p>
+  <p><code>Sprite.create({ dimensions })</code> builds an empty sprite with its own 2D context, available as <code>sprite.ctx</code>. You draw on it with the usual Canvas methods, without any external image.</p>
   <pre><code class="language-js">
-const blockSprite = Sprite.create(50, 20);
+const blockSprite = Sprite.create({ dimensions: { width: 50, height: 20 } });
 blockSprite.ctx.fillStyle = "royalblue";
 blockSprite.ctx.fillRect(1, 1, 49, 19);   // leave a 1-pixel border
 
-const ballSprite = Sprite.create(10, 10);
+const ballSprite = Sprite.create({ dimensions: { width: 10, height: 10 } });
 ballSprite.ctx.fillStyle = "white";
 ballSprite.ctx.arc(5, 5, 5, 0, 2 * Math.PI);
 ballSprite.ctx.fill();
   </code></pre>
-  <p>To load a real image, use <code>await Sprite.load("path/image.png")</code>.</p>
+  <p>To load a real image, use <code>await Sprite.load({ src: "path/image.png" })</code>.</p>
 
   <h2>4. Create entities</h2>
-  <p>An <code>Entity</code> pairs a sprite with a position. With <code>physic: true</code> it detects collisions. <code>Entity.create(data, [objects])</code> also lets you attach your own properties and methods to it (hit points, damage…).</p>
+  <p>An <code>Entity</code> pairs a sprite with a position. With <code>physic: true</code> it detects collisions. <code>Entity.create(options, [objects])</code> also lets you attach your own properties and methods to it (hit points, damage…).</p>
   <pre><code class="language-js">
 const ball   = Entity.create({ sprite: ballSprite,   position: { x: 495, y: 550 }, physic: true });
 const paddle = Entity.create({ sprite: paddleSprite, position: { x: 450, y: 560 } });
@@ -58,7 +58,7 @@ const paddle = Entity.create({ sprite: paddleSprite, position: { x: 450, y: 560 
   <h2>5. Group everything in a scene</h2>
   <p>A <code>Scene</code> keeps its elements sorted by <code>zOrder</code> (0 by default; higher values are drawn on top). The sort is only recomputed when needed, which performs better than drawing entities directly.</p>
   <pre><code class="language-js">
-const scene = new Scene();
+const scene = Scene.create();
 scene.addArray(blocks);   // an array of entities
 scene.add(ball);
 scene.add(paddle);
@@ -105,20 +105,20 @@ mainLoop();
 import { Camera, Sprite, Scene, Entity } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
 
 const canvas = document.querySelector("#gameCanvas");
-const cam = new Camera({ canvas, position: { x: 0, y: 0 }, dimensions: { width: 1000, height: 600 }, backgroundColor: "black" });
+const cam = Camera.create({ canvas, position: { x: 0, y: 0 }, dimensions: { width: 1000, height: 600 }, backgroundColor: "black" });
 
 // --- Sprites ---
 const bw = 50, bh = 20;
-const blockSprite = Sprite.create(bw, bh);
+const blockSprite = Sprite.create({ dimensions: { width: bw, height: bh } });
 blockSprite.ctx.fillStyle = "royalblue";
 blockSprite.ctx.fillRect(1, 1, bw - 1, bh - 1);
 
-const ballSprite = Sprite.create(10, 10);
+const ballSprite = Sprite.create({ dimensions: { width: 10, height: 10 } });
 ballSprite.ctx.fillStyle = "white";
 ballSprite.ctx.arc(5, 5, 5, 0, 2 * Math.PI);
 ballSprite.ctx.fill();
 
-const paddleSprite = Sprite.create(100, 30);
+const paddleSprite = Sprite.create({ dimensions: { width: 100, height: 30 } });
 paddleSprite.ctx.fillStyle = "grey";
 paddleSprite.ctx.fillRect(0, 0, 100, 30);
 
@@ -135,7 +135,7 @@ let ballMoving = false;
 const speed = 5;
 
 // --- Scene ---
-const scene = new Scene();
+const scene = Scene.create();
 scene.addArray(blocks);
 scene.add(ball);
 scene.add(paddle);

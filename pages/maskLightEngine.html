@@ -69,19 +69,19 @@ torch.createGradient(0, 130, [
   <p>A warm light follows the mouse and a blue lamp stays in place. The small yellow dot is added with a higher <code>zOrder</code> than the light engine, so it stays bright above the darkness.</p>
   <div class="demo" data-title="Mask light engine" data-width="1000" data-height="600">
 <script type="text/plain">
-import { Camera, Sprite, Scene, Element } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
+import { Camera, Sprite, Scene, GameElement } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
 
 const canvas = document.querySelector("#gameCanvas");
-const cam = new Camera({ canvas, position: { x: 0, y: 0 }, dimensions: { width: 1000, height: 600 }, backgroundColor: "#2d6a4f" });
+const cam = Camera.create({ canvas, position: { x: 0, y: 0 }, dimensions: { width: 1000, height: 600 }, backgroundColor: "#2d6a4f" });
 
 // Some scenery to light up: a grid of tiles
-const tile = Sprite.create(80, 80);
+const tile = Sprite.create({ dimensions: { width: 80, height: 80 } });
 tile.ctx.fillStyle = "#95d5b2";
 tile.ctx.fillRect(2, 2, 76, 76);
-const scene = new Scene();
+const scene = Scene.create();
 for (let row = 0; row < 8; row++) {
   for (let col = 0; col < 13; col++) {
-    scene.add(Element.create({ sprite: tile, position: { x: col * 80, y: row * 80 } }));
+    scene.add(GameElement.create({ sprite: tile, position: { x: col * 80, y: row * 80 } }));
   }
 }
 
@@ -94,11 +94,11 @@ lights.addLightEmitter(200, 450, 90, "rgba(80, 160, 255, 0.25)");
 
 // Elements added with a zOrder above the light engine's one are drawn over the darkness
 lights.zOrder = 9;
-const dotSprite = Sprite.create(16, 16);
+const dotSprite = Sprite.create({ dimensions: { width: 16, height: 16 } });
 dotSprite.ctx.fillStyle = "#ffd166";
 dotSprite.ctx.arc(8, 8, 8, 0, 2 * Math.PI);
 dotSprite.ctx.fill();
-const dot = Element.create({ sprite: dotSprite, position: { x: 492, y: 292 } });
+const dot = GameElement.create({ sprite: dotSprite, position: { x: 492, y: 292 } });
 scene.add(dot, 20);
 
 cam.onUpdate = () => {

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Migrating to the create() API – JSGE Documentation</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+  <h1>Migrating to the create() API</h1>
+  <p class="lead">Every class of JSGE is now created with a static <code>create(options)</code> method taking one object of options, and a few names and units were made consistent. This page lists what changed, for code written for an earlier version.</p>
+
+  <h2>What keeps working</h2>
+  <p>Most old calls still work: they are converted to the new API and log a <code>[JSGE] Deprecated: …</code> warning in the console, once per kind of call. Follow the warnings to update your code at your own pace. The old forms will be removed in a future version.</p>
+  <p>Three changes are <strong>not</strong> covered by a warning, check them first:</p>
+  <ul>
+    <li><strong><code>Element</code> is now <code>GameElement</code>.</strong> There is no alias: the old name clashed with the browser’s own <code>Element</code> class. Rename it in your imports and in your <code>Element.create()</code> calls.</li>
+    <li><strong>Reading <code>camera.targetFPS</code></strong> now returns the number of frames per second. It used to return the interval between frames, in milliseconds.</li>
+    <li><strong>Reading <code>emitter.emissionDuration</code></strong> now returns seconds, the same unit you write. It used to return milliseconds.</li>
+  </ul>
+
+  <h2>Camera</h2>
+  <table>
+    <tr><th>Before</th><th>Now</th></tr>
+    <tr><td><code>new Camera({ canvas, … }, 60)</code></td><td><code>Camera.create({ canvas, …, targetFPS: 60 })</code></td></tr>
+    <tr><td><code>Camera.createChildCamera(parent, position, dimensions, backgroundColor, backgroundImage)</code></td><td><code>Camera.create({ parent, position, dimensions, backgroundColor, backgroundImage })</code></td></tr>
+    <tr><td><code>camera.onMouseMouve</code></td><td><code>camera.onMouseMove</code></td></tr>
+  </table>
+  <p><code>Camera.create()</code> also accepts <code>onUpdate</code>, <code>postProcess</code>, <code>onMouseMove</code> and <code>name</code>. See <a href="camera.html">Camera</a>.</p>
+
+  <h2>Scene, Entity, GameElement</h2>
+  <table>
+    <tr><th>Before</th><th>Now</th></tr>
+    <tr><td><code>new Scene()</code></td><td><code>Scene.create()</code></td></tr>
+    <tr><td><code>Element.create({ sprite, position, scale })</code></td><td><code>GameElement.create({ sprite, position, scale })</code></td></tr>
+    <tr><td><code>entity.flippedX = true</code> after creation</td><td>also possible as an option: <code>Entity.create({ …, flippedX: true })</code></td></tr>
+  </table>
+  <p>Entities accept the new options <code>flippedX</code>, <code>flippedY</code>, <code>autoUpdate</code> and <code>name</code>. Elements gain <code>flippedX</code>, <code>flippedY</code>, <code>name</code>, an <a href="element.html#collisions"><code>onCollision</code></a> callback and a <code>destroy()</code> method.</p>
+
+  <h2>Sprite</h2>
+  <table>
+    <tr><th>Before</th><th>Now</th></tr>
+    <tr><td><code>Sprite.create(width, height, animate)</code></td><td><code>Sprite.create({ dimensions: { width, height }, animate })</code></td></tr>
+    <tr><td><code>await Sprite.load(src, animate)</code></td><td><code>await Sprite.load({ src, animate })</code></td></tr>
+  </table>
+
+  <h2>Text</h2>
+  <table>
+    <tr><th>Before</th><th>Now</th></tr>
+    <tr><td><code>new Text(value, width, height)</code></td><td><code>Text.create({ value, dimensions: { width, height } })</code></td></tr>
+    <tr><td><code>"${white Score}"</code> to color a whole text</td><td>the new <code>color</code> option: <code>Text.create({ …, color: "white" })</code></td></tr>
+  </table>
+  <p>Text also gains <code>lineHeight</code>, <code>dimensions</code> and <code>name</code>, and every setting can be given as an option. See <a href="text.html">Text</a>.</p>
+
+  <h2>Button and Gadget</h2>
+  <table>
+    <tr><th>Before</th><th>Now</th></tr>
+    <tr><td><code>Button.create(value, dimension, position)</code></td><td><code>Button.create({ value, dimensions, position })</code></td></tr>
+    <tr><td><code>Button.create(value, dimension, position, "image", src)</code></td><td><code>Button.create({ …, backgroundImage: src })</code> (not drawn yet)</td></tr>
+    <tr><td><code>gadget.dimension</code></td><td><code>gadget.dimensions</code></td></tr>
+    <tr><td><code>gadget.onActived</code></td><td><code>gadget.onPress</code></td></tr>
+    <tr><td><code>super({ position, dimension, value })</code> in a custom gadget</td><td><code>super({ position, dimensions, value })</code></td></tr>
+  </table>
+  <p><code>Button.create()</code> accepts every style and event property as an option. The new <code>color</code> property sets the text color, also inside <code>hoverStyle</code> and <code>activeStyle</code>. See <a href="button.html">Button</a> and <a href="gadget.html">Gadget</a>.</p>
+  <p>For custom gadgets, the <code>dimension</code> key of the constructor is <strong>not</strong> converted: pass <code>dimensions</code>.</p>
+
+  <h2>ParticleEmitter</h2>
+  <table>
+    <tr><th>Before</th><th>Now</th></tr>
+    <tr><td><code>new ParticleEmitter(x, y)</code></td><td><code>ParticleEmitter.create({ position: { x, y } })</code></td></tr>
+    <tr><td><code>particleEmissionSpeed</code></td><td><code>speed</code></td></tr>
+    <tr><td><code>particleSize</code></td><td><code>dimensions</code></td></tr>
+    <tr><td><code>particleColorRange</code></td><td><code>colorRange</code></td></tr>
+    <tr><td><code>particleColorChangeRate</code></td><td><code>colorChangeRate</code></td></tr>
+    <tr><td><code>particleAcceleration</code></td><td><code>acceleration</code></td></tr>
+    <tr><td><code>particleEmitterDirection</code></td><td><code>direction</code></td></tr>
+    <tr><td><code>particleEmitterAngleRange = { rangeMin, rangeMax }</code></td><td><code>angleRange = { min, max }</code></td></tr>
+    <tr><td><code>particleLifetime = { min: 500, max: 1500 }</code> (milliseconds)</td><td><code>lifetime = { min: 0.5, max: 1.5 }</code> (<strong>seconds</strong>)</td></tr>
+  </table>
+  <p>The old <code>particleLifetime</code> name still takes milliseconds and converts them. When you rename it to <code>lifetime</code>, divide the values by 1000. All the settings can now be given to <code>create()</code>:</p>
+  <pre><code class="language-js">
+// Before
+const fire = new ParticleEmitter(400, 500);
+fire.particleColorRange = { startColor: "#ff4400", endColor: "#ffff00" };
+fire.particleLifetime = { min: 500, max: 1500 };
+fire.particleEmitterAngleRange = { rangeMin: 80, rangeMax: 100 };
+
+// Now
+const fire = ParticleEmitter.create({
+  position: { x: 400, y: 500 },
+  colorRange: { startColor: "#ff4400", endColor: "#ffff00" },
+  lifetime: { min: 0.5, max: 1.5 },
+  angleRange: { min: 80, max: 100 }
+});
+  </code></pre>
+
+  <h2>Transition</h2>
+  <table>
+    <tr><th>Before</th><th>Now</th></tr>
+    <tr><td><code>Transition.create([from, to, timing, onUpdate, duration, delay, onEnd])</code></td><td><code>Transition.create({ from, to, timing, onUpdate, duration, delay, onEnd })</code></td></tr>
+  </table>
+  <p>Units are unchanged: <code>duration</code> and <code>delay</code> are in seconds.</p>
+</main>
+<script src="../assets/nav.js"></script>
+<script src="../assets/highlight.js"></script>
+<script src="../assets/demo.js"></script>
+</body>
+</html>

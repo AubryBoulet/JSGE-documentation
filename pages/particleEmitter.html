@@ -13,10 +13,12 @@
 
   <h2>Usage</h2>
   <pre><code class="language-js">
-const fire = new ParticleEmitter(400, 500);       // x, y
-fire.particleColorRange = { startColor: "#ff4400", endColor: "#ffff00" };
-fire.particleLifetime = { min: 500, max: 1500 };
-fire.emissionDuration = 0;                         // 0 = unlimited
+const fire = ParticleEmitter.create({
+  position: { x: 400, y: 500 },
+  colorRange: { startColor: "#ff4400", endColor: "#ffff00" },
+  lifetime: { min: 0.5, max: 1.5 },               // seconds
+  emissionDuration: 0                              // 0 = unlimited
+});
 fire.startEmission();
 
 scene.add(fire, 1);       // drawn above z-order 0
@@ -27,28 +29,30 @@ scene.add(fire, 1);       // drawn above z-order 0
   <h2>Methods</h2>
   <table>
     <tr><th>Method</th><th>Description</th></tr>
-    <tr><td><code>new ParticleEmitter(x, y)</code></td><td>Creates an emitter at the given position, with the default settings below.</td></tr>
+    <tr><td><code>ParticleEmitter.create(options)</code></td><td>Static. Creates an emitter. Every property of the table below can be given as an option; the others keep their default value.</td></tr>
     <tr><td><code>startEmission(endCallback)</code></td><td>Starts emitting. The optional callback is called with the emitter once emission is over and every particle is gone.</td></tr>
     <tr><td><code>stopEmission()</code></td><td>Stops emitting. Existing particles finish their life.</td></tr>
     <tr><td><code>draw(camera, zOrder = 0)</code></td><td>Queues the emitter on a camera for the current frame. Not needed if the emitter is in a <a href="scene.html">Scene</a>.</td></tr>
-    <tr><td><code>clone()</code></td><td>Returns a new emitter with the same settings. Use it to have several bursts at the same time, since one emitter has a single running emission.</td></tr>
+    <tr><td><code>clone()</code></td><td>Returns a new emitter with the same settings (the <code>name</code> is not copied). Use it to have several bursts at the same time, since one emitter has a single running emission.</td></tr>
+    <tr><td><code>toJSON()</code></td><td>Returns the options of <code>ParticleEmitter.create()</code> describing the emitter. Used by <a href="project.html">Project</a>.</td></tr>
   </table>
 
   <h2>Properties</h2>
   <table>
     <tr><th>Property</th><th>Default</th><th>Description</th></tr>
-    <tr><td><code>x</code>, <code>y</code></td><td>constructor</td><td>Where the particles are born.</td></tr>
-    <tr><td><code>emissionRate</code></td><td><code>10</code></td><td>Number of particles emitted per second.</td></tr>
+    <tr><td><code>position</code></td><td><code>{x:0, y:0}</code></td><td>Where the particles are born, in world coordinates. <code>x</code> and <code>y</code> are also available as shortcuts.</td></tr>
+    <tr><td><code>emissionRate</code></td><td><code>10</code></td><td>Number of emissions per second.</td></tr>
     <tr><td><code>particlesPerEmission</code></td><td><code>1</code></td><td>Number of particles created each time the emitter fires.</td></tr>
-    <tr><td><code>emissionDuration</code></td><td><code>1</code></td><td>Duration of the emission <strong>in seconds</strong>. <code>0</code> means unlimited. Reading the property returns milliseconds.</td></tr>
-    <tr><td><code>particleLifetime</code></td><td><code>{min:1000, max:2000}</code></td><td>Lifetime range in milliseconds, picked randomly for each particle.</td></tr>
-    <tr><td><code>particleSize</code></td><td><code>{width:1, height:1}</code></td><td>Size of a particle in pixels.</td></tr>
-    <tr><td><code>particleEmissionSpeed</code></td><td><code>{min:1, max:3}</code></td><td>Initial speed range, in pixels per frame.</td></tr>
-    <tr><td><code>particleEmitterAngleRange</code></td><td><code>{rangeMin:45, rangeMax:90}</code></td><td>Range of emission angles in degrees. <code>0</code> points right and <code>90</code> points down (screen coordinates). Use <code>{rangeMin:0, rangeMax:360}</code> for all directions.</td></tr>
-    <tr><td><code>particleEmitterDirection</code></td><td><code>{x:0, y:-1}</code></td><td>Vector added to the initial velocity of every particle. Use <code>{x:0, y:0}</code> for a neutral emitter.</td></tr>
-    <tr><td><code>particleAcceleration</code></td><td><code>{x:0, y:0}</code></td><td>Added to the velocity of each particle on every frame: gravity, wind…</td></tr>
-    <tr><td><code>particleColorRange</code></td><td><code>{startColor:"#ffffff", endColor:"#000000"}</code></td><td>Each particle gets a random color between the two. Use hex (<code>"#ff4400"</code>) or <code>"rgb(255, 68, 0)"</code>. Color names such as <code>"blue"</code> are not supported.</td></tr>
-    <tr><td><code>particleColorChangeRate</code></td><td><code>{r:0, g:0, b:0}</code></td><td>Amount added to each color channel on every frame (kept between 0 and 255), to make particles fade or change color.</td></tr>
+    <tr><td><code>emissionDuration</code></td><td><code>1</code></td><td>Duration of the emission, in seconds. <code>0</code> means unlimited.</td></tr>
+    <tr><td><code>lifetime</code></td><td><code>{min:1, max:2}</code></td><td>Lifetime range, in seconds, picked randomly for each particle.</td></tr>
+    <tr><td><code>dimensions</code></td><td><code>{width:1, height:1}</code></td><td>Size of a particle in pixels.</td></tr>
+    <tr><td><code>speed</code></td><td><code>{min:1, max:3}</code></td><td>Initial speed range, in pixels per frame.</td></tr>
+    <tr><td><code>angleRange</code></td><td><code>{min:45, max:90}</code></td><td>Range of emission angles in degrees. <code>0</code> points right and <code>90</code> points down (screen coordinates). Use <code>{min:0, max:360}</code> for all directions.</td></tr>
+    <tr><td><code>direction</code></td><td><code>{x:0, y:-1}</code></td><td>Vector added to the initial velocity of every particle. Use <code>{x:0, y:0}</code> for a neutral emitter.</td></tr>
+    <tr><td><code>acceleration</code></td><td><code>{x:0, y:0}</code></td><td>Added to the velocity of each particle on every frame: gravity, wind…</td></tr>
+    <tr><td><code>colorRange</code></td><td><code>{startColor:"#ffffff", endColor:"#000000"}</code></td><td>Each particle gets a random color between the two. Use hex (<code>"#ff4400"</code>) or <code>"rgb(255, 68, 0)"</code>. Color names such as <code>"blue"</code> are not supported.</td></tr>
+    <tr><td><code>colorChangeRate</code></td><td><code>{r:0, g:0, b:0}</code></td><td>Amount added to each color channel on every frame (kept between 0 and 255), to make particles fade or change color.</td></tr>
+    <tr><td><code>name</code></td><td><code>null</code></td><td>A name, used by <code>scene.get(name)</code>.</td></tr>
     <tr><td><code>isEmitting</code></td><td>–</td><td>Read-only boolean.</td></tr>
   </table>
 
@@ -56,8 +60,7 @@ scene.add(fire, 1);       // drawn above z-order 0
   <p>While an emitter is running, calling <code>startEmission()</code> again would restart it. For effects that can overlap (impacts, explosions), clone a template, add the clone to the scene, and remove it when it is done:</p>
   <pre><code class="language-js">
 const burst = burstTemplate.clone();
-burst.x = 300;
-burst.y = 200;
+burst.position = { x: 300, y: 200 };
 burst.startEmission((emitter) => scene.remove(emitter));
 scene.add(burst, 1);
   </code></pre>
@@ -69,27 +72,27 @@ scene.add(burst, 1);
 import { Camera, Scene, ParticleEmitter } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
 
 const canvas = document.querySelector("#gameCanvas");
-const cam = new Camera({ canvas, position: { x: 0, y: 0 }, dimensions: { width: 1000, height: 600 }, backgroundColor: "#0b132b" });
-const scene = new Scene();
+const cam = Camera.create({ canvas, position: { x: 0, y: 0 }, dimensions: { width: 1000, height: 600 }, backgroundColor: "#0b132b" });
+const scene = Scene.create();
 
 // The template: configured once, never started itself
-const template = new ParticleEmitter(0, 0);
-template.particleSize = { width: 5, height: 5 };
-template.particleColorRange = { startColor: "#ff4400", endColor: "#ffd60a" };
-template.particleEmissionSpeed = { min: 1, max: 4 };
-template.particleLifetime = { min: 500, max: 1500 };
-template.particleAcceleration = { x: 0, y: 0.05 };          // a little gravity
-template.particleEmitterAngleRange = { rangeMin: 0, rangeMax: 360 };
-template.particleEmitterDirection = { x: 0, y: 0 };
-template.emissionRate = 100;
-template.particlesPerEmission = 2;
-template.emissionDuration = 0.3;                              // seconds
+const template = ParticleEmitter.create({
+  dimensions: { width: 5, height: 5 },
+  colorRange: { startColor: "#ff4400", endColor: "#ffd60a" },
+  speed: { min: 1, max: 4 },
+  lifetime: { min: 0.5, max: 1.5 },          // seconds
+  acceleration: { x: 0, y: 0.05 },           // a little gravity
+  angleRange: { min: 0, max: 360 },
+  direction: { x: 0, y: 0 },
+  emissionRate: 100,
+  particlesPerEmission: 2,
+  emissionDuration: 0.3                      // seconds
+});
 
 canvas.addEventListener("click", () => {
   const mouse = cam.cameraMousePosition;
   const explosion = template.clone();
-  explosion.x = mouse.x;
-  explosion.y = mouse.y;
+  explosion.position = { x: mouse.x, y: mouse.y };
   explosion.startEmission((emitter) => scene.remove(emitter));   // clean up when finished
   scene.add(explosion, 1);
 });

@@ -14,22 +14,57 @@
   <h2>Usage</h2>
   <p>A <code>Text</code> is not an entity: it owns a canvas that you draw on the camera yourself. The best place is <code>camera.postProcess</code>, which draws on top of everything. Call <code>text._update()</code> on every frame so animated effects advance.</p>
   <pre><code class="language-js">
-const score = new Text("${white Score: 0}", 300, 50);   // value, width, height
+const score = Text.create({
+  value: "Score: 0",
+  dimensions: { width: 300, height: 50 },
+  font: "28px sans-serif",
+  color: "white"
+});
 
 cam.postProcess = () => {
   score._update();                                      // advances the effects
   cam.cameraCtx.drawImage(score.canvas, 10, 10);
 };
 
-score.value = "${wave(5,2,5,1.5) ${white Score: 10}}";   // changes the text
+score.value = "${wave(5,2,5,1.5) Score: 10}";   // changes the text
   </code></pre>
-  <p>Text is black by default. Color it with the markup below. Words are wrapped to the width given to the constructor.</p>
+  <p>Words are wrapped to the width of <code>dimensions</code>. A word wider than the text stays alone on its line and overflows.</p>
+  <p><strong>Line breaks.</strong> Write <code>\n</code> in the text to start a new line yourself; several in a row leave empty lines. The <code>\n</code> are not displayed, they work inside effects, and reading <code>value</code> returns them.</p>
+  <pre><code class="language-js">
+text.value = "Level 2\n\n${#ffd166 Collect every gem}\nthen find the exit.";
+  </code></pre>
 
-  <h2>Effect markup</h2>
+  <h2>Options</h2>
+  <table>
+    <tr><th>Option</th><th>Default</th><th>Description</th></tr>
+    <tr><td><code>value</code></td><td><code>""</code></td><td>The text, with optional <a href="#markup">effect markup</a>.</td></tr>
+    <tr><td><code>dimensions</code></td><td><code>{width:100, height:100}</code></td><td>Size of the text canvas.</td></tr>
+    <tr><td><code>font</code></td><td><code>"24px arial"</code></td><td>CSS font.</td></tr>
+    <tr><td><code>color</code></td><td><code>"black"</code></td><td>Color of the text. Color effects in the markup take priority over it, see below.</td></tr>
+    <tr><td><code>textAlign</code></td><td><code>"start"</code></td><td><code>"start"</code>, <code>"end"</code>, <code>"left"</code>, <code>"right"</code> or <code>"center"</code>. With <code>"center"</code> the text is also centered vertically in its canvas.</td></tr>
+    <tr><td><code>textBaseline</code>, <code>textDirection</code></td><td><code>"alphabetic"</code>, <code>"inherit"</code></td><td>Same as the Canvas properties.</td></tr>
+    <tr><td><code>lineHeight</code></td><td><code>3</code></td><td>Space between two lines, in pixels.</td></tr>
+    <tr><td><code>amplitude</code>, <code>frequency</code>, <code>speed</code>, <code>duration</code></td><td><code>5</code>, <code>9</code>, <code>3</code>, <code>0</code></td><td>Default parameters of the effects, see <a href="#markup">Effect markup</a>. <code>duration</code> is in seconds.</td></tr>
+    <tr><td><code>letterByLetter</code></td><td><code>false</code></td><td>Display the text one letter at a time instead of all at once. See <a href="#letter-by-letter">Letter by letter</a>.</td></tr>
+    <tr><td><code>framesPerLetter</code></td><td><code>1</code></td><td>With <code>letterByLetter</code>: number of frames between two letters.</td></tr>
+    <tr><td><code>name</code></td><td><code>null</code></td><td>A name for the text.</td></tr>
+  </table>
+
+  <h3 id="color-priority">Color priority</h3>
+  <p>The <code>color</code> option is the color of every word that has no color effect. A color effect (<code>${red …}</code>, <code>${#4cc9f0 …}</code>, <code>${grad(name) …}</code>) always wins over it, for the words it covers. This lets you set a default color once and highlight a few words:</p>
+  <pre><code class="language-js">
+const msg = Text.create({ value: "You found ${gold 3 coins}!", dimensions: { width: 400, height: 40 }, color: "white" });
+// "You found" and "!" are white, "3 coins" stays gold, whatever the value of msg.color
+  </code></pre>
+
+  <h2 id="letter-by-letter">Letter by letter</h2>
+  <p>With <code>letterByLetter: true</code>, a new letter appears every <code>framesPerLetter</code> calls of <code>_update()</code>, so call it on every frame. The whole text is laid out first: words do not jump to the next line while they appear. Assigning a new <code>value</code> restarts from the first letter, <code>revealAll()</code> shows the whole text at once, and <code>revealed</code> tells whether every letter is displayed. For a text in a box placed in the world, <a href="textArea.html">TextArea</a> does all of this for you.</p>
+
+  <h2 id="markup">Effect markup</h2>
   <p>An effect applies to words: <code>${effect words}</code>, where <code>${</code> must be glued to the effect name, followed by a space, and the effect ends with the closing <code>}</code>. Effects can be nested.</p>
   <table>
     <tr><th>Markup</th><th>Result</th></tr>
-    <tr><td><code>${red Hello}</code>, <code>${#4cc9f0 Hello}</code></td><td>Colors the words. Use a CSS color name or a hex color.</td></tr>
+    <tr><td><code>${red Hello}</code>, <code>${#4cc9f0 Hello}</code></td><td>Colors the words. Use a CSS color name or a hex color. Takes priority over the <code>color</code> property.</td></tr>
     <tr><td><code>${wave Hello}</code></td><td>Letters move up and down in a wave.</td></tr>
     <tr><td><code>${shake Hello}</code></td><td>Words shake randomly.</td></tr>
     <tr><td><code>${blink Hello}</code></td><td>Words blink.</td></tr>
@@ -41,16 +76,20 @@ score.value = "${wave(5,2,5,1.5) ${white Score: 10}}";   // changes the text
   <h2>Properties and methods</h2>
   <table>
     <tr><th>Name</th><th>Description</th></tr>
-    <tr><td><code>new Text(value, width, height)</code></td><td>Creates the text and its canvas.</td></tr>
+    <tr><td><code>Text.create(options)</code></td><td>Static. Creates the text and its canvas.</td></tr>
     <tr><td><code>value</code></td><td>The text. Setting it parses the effect markup again. Reading it returns the text without markup.</td></tr>
-    <tr><td><code>font</code></td><td>CSS font, <code>"24px arial"</code> by default.</td></tr>
-    <tr><td><code>textAlign</code></td><td><code>"start"</code> (default), <code>"end"</code>, <code>"left"</code>, <code>"right"</code> or <code>"center"</code>. With <code>"center"</code> the text is also centered vertically in its canvas.</td></tr>
-    <tr><td><code>textBaseline</code>, <code>textDirection</code></td><td>Same as the Canvas properties.</td></tr>
-    <tr><td><code>width</code>, <code>height</code></td><td>Size of the text canvas.</td></tr>
-    <tr><td><code>amplitude</code>, <code>frequency</code>, <code>speed</code>, <code>duration</code></td><td>Default parameters used by effects that do not specify their own.</td></tr>
+    <tr><td><code>font</code>, <code>color</code>, <code>textAlign</code>, <code>textBaseline</code>, <code>textDirection</code>, <code>lineHeight</code></td><td>Same as the options. Changing one redraws the text.</td></tr>
+    <tr><td><code>dimensions</code></td><td><code>{width, height}</code>: size of the text canvas. Setting it resizes the canvas.</td></tr>
+    <tr><td><code>width</code>, <code>height</code></td><td>The same size, one value at a time.</td></tr>
+    <tr><td><code>amplitude</code>, <code>frequency</code>, <code>speed</code>, <code>duration</code></td><td>Default parameters used by effects that do not specify their own. Set them before <code>value</code>: they are read when the markup is parsed.</td></tr>
+    <tr><td><code>name</code></td><td>Name of the text (string or <code>null</code>).</td></tr>
     <tr><td><code>canvas</code>, <code>ctx</code></td><td>The text canvas and its 2D context. Draw <code>canvas</code> on the camera with <code>drawImage()</code>.</td></tr>
     <tr><td><code>effects</code></td><td>Read-only boolean: <code>true</code> if the text contains effects.</td></tr>
+    <tr><td><code>letterByLetter</code>, <code>framesPerLetter</code></td><td>Same as the options. See <a href="#letter-by-letter">Letter by letter</a>.</td></tr>
+    <tr><td><code>revealed</code></td><td>Read-only boolean: <code>true</code> once every letter is displayed.</td></tr>
+    <tr><td><code>revealAll()</code></td><td>Displays the whole text at once.</td></tr>
     <tr><td><code>addGradient(name, gradient)</code></td><td>Registers a gradient for the <code>grad</code> effect.</td></tr>
+    <tr><td><code>toJSON()</code></td><td>Returns the options of <code>Text.create()</code>, with the raw <code>value</code> (effect markup included). Gradients are not included. Texts are not part of <a href="project.html">project files</a> for now.</td></tr>
     <tr><td><code>_update()</code></td><td>Advances the effects and redraws the canvas when needed. Call it on every frame if the text has effects.</td></tr>
   </table>
 
@@ -61,20 +100,23 @@ score.value = "${wave(5,2,5,1.5) ${white Score: 10}}";   // changes the text
 import { Camera, Text } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
 
 const canvas = document.querySelector("#gameCanvas");
-const cam = new Camera({ canvas, position: { x: 0, y: 0 }, dimensions: { width: 800, height: 300 }, backgroundColor: "#111" });
+const cam = Camera.create({ canvas, position: { x: 0, y: 0 }, dimensions: { width: 800, height: 300 }, backgroundColor: "#111" });
 
-// Static colors
-const title = new Text("${red Red} ${green Green} ${#4cc9f0 Hex} colors", 700, 50);
-title.font = "36px sans-serif";
+// Static colors: "colors" uses the color option, the effects take priority over it
+const title = Text.create({
+  value: "${red Red} ${green Green} ${#4cc9f0 Hex} colors",
+  dimensions: { width: 700, height: 50 },
+  font: "36px sans-serif",
+  color: "white"
+});
 
 // A counter with a wave effect (5px, every 2 frames, speed 5, for 1.5 seconds)
-const counter = new Text("${white Clicks: 0}", 700, 50);
-counter.font = "36px sans-serif";
+const counter = Text.create({ value: "Clicks: 0", dimensions: { width: 700, height: 50 }, font: "36px sans-serif", color: "white" });
 
 let clicks = 0;
 canvas.addEventListener("click", () => {
   clicks++;
-  counter.value = "${wave(5,2,5,1.5) ${white Clicks: " + clicks + "}}";
+  counter.value = "${wave(5,2,5,1.5) Clicks: " + clicks + "}";
 });
 
 cam.postProcess = () => {

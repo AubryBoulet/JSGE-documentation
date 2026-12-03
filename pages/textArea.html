@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TextArea – JSGE Documentation</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+  <h1>TextArea</h1>
+  <p class="lead">A rectangle of text with a fixed size: dialogs, descriptions, captions. The text wraps on several lines and can appear letter by letter.</p>
+  <p>TextArea is a <a href="gadget.html">Gadget</a>, like <a href="button.html">Button</a>: style, text settings, mouse events and the other members are described on that page. Unlike a button, a text area has no look of its own: no background, no border, no hover or pressed style. Only the text is drawn, unless you give it a style.</p>
+
+  <h2>Usage</h2>
+  <pre><code class="language-js">
+import { TextArea } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
+
+const dialog = TextArea.create({
+  value: "Welcome, traveller. The forest is dangerous at night.",
+  dimensions: { width: 400, height: 120 },
+  position: { x: 50, y: 400 },
+  font: "22px sans-serif",
+  color: "white",
+  letterByLetter: true,      // the text appears letter by letter
+  framesPerLetter: 3         // one new letter every 3 frames
+});
+
+scene.add(dialog);           // or dialog.draw(camera) every frame
+  </code></pre>
+  <p>Words are wrapped to the width of <code>dimensions</code>, and <code>\n</code> starts a new line (see <a href="text.html">Text</a>). The text supports the <a href="text.html#markup">effect markup</a> of <a href="text.html">Text</a> (colors, wave, shake…), also while it appears letter by letter.</p>
+
+  <h2>Options</h2>
+  <table>
+    <tr><th>Option</th><th>Default</th><th>Description</th></tr>
+    <tr><td><code>value</code></td><td><code>""</code></td><td>The text, with optional effect markup.</td></tr>
+    <tr><td><code>dimensions</code></td><td><code>{width:0, height:0}</code></td><td>Size of the text area. The text wraps to its width.</td></tr>
+    <tr><td><code>position</code></td><td><code>{x:0, y:0}</code></td><td>In world coordinates (see <a href="camera.html#scrolling">scrolling</a>).</td></tr>
+    <tr><td><code>letterByLetter</code></td><td><code>false</code></td><td><code>true</code>: the text appears one letter at a time. <code>false</code>: it appears all at once.</td></tr>
+    <tr><td><code>framesPerLetter</code></td><td><code>1</code></td><td>With <code>letterByLetter</code>: number of frames between two letters. At 60 FPS, <code>3</code> shows 20 letters per second.</td></tr>
+    <tr><td><code>backgroundColor</code></td><td><code>"transparent"</code></td><td>Background of the area.</td></tr>
+    <tr><td><code>color</code></td><td><code>"#000"</code></td><td>Color of the text. Color effects of the markup take priority over it.</td></tr>
+    <tr><td><code>border</code>, <code>borderRadius</code>, <code>boxShadow</code></td><td>none</td><td>The <a href="gadget.html">Gadget style</a>, to draw a box around the text.</td></tr>
+    <tr><td><code>padding</code></td><td><code>0</code></td><td>Space between the edges and the text, in pixels: a number, <code>[vertical, horizontal]</code> or <code>[top, right, bottom, left]</code>. The text wraps inside the remaining area. With a border, give at least its <code>lineWidth</code>.</td></tr>
+    <tr><td><code>font</code>, <code>textAlign</code>, <code>textBaseline</code>, <code>textDirection</code></td><td>–</td><td>The text settings.</td></tr>
+    <tr><td><code>hoverStyle</code>, <code>activeStyle</code></td><td>none</td><td>Optional <a href="gadget.html">hover and pressed styles</a>.</td></tr>
+    <tr><td><code>onClick</code>, <code>onPress</code>, <code>onMouseEnter</code>, <code>onMouseLeave</code>, <code>onMouseOver</code></td><td>–</td><td>The <a href="gadget.html">mouse events</a>.</td></tr>
+    <tr><td><code>name</code></td><td><code>null</code></td><td>A name, used by <code>scene.get(name)</code>.</td></tr>
+  </table>
+
+  <h2>Letter by letter</h2>
+  <p>The whole text is laid out before it starts to appear: words never jump from one line to the next while they are being written, and a centered text does not move. A new letter appears every <code>framesPerLetter</code> frames, while the text area is drawn. The spaces between the words count as letters, which makes a short pause between words.</p>
+  <table>
+    <tr><th>Member</th><th>Description</th></tr>
+    <tr><td><code>letterByLetter</code></td><td>Boolean. Setting it to <code>true</code> restarts the display from the first letter.</td></tr>
+    <tr><td><code>framesPerLetter</code></td><td>Number of frames between two letters (1 or more).</td></tr>
+    <tr><td><code>value</code></td><td>Assigning a new text restarts the display from its first letter.</td></tr>
+    <tr><td><code>revealed</code></td><td>Read-only boolean: <code>true</code> once every letter is displayed (always <code>true</code> without <code>letterByLetter</code>).</td></tr>
+    <tr><td><code>revealAll()</code></td><td>Displays the whole text at once, for instance to let the player skip a dialog.</td></tr>
+  </table>
+  <pre><code class="language-js">
+// A click skips the animation, then goes to the next line
+dialog.onClick = () => {
+  if (!dialog.revealed) dialog.revealAll();
+  else dialog.value = lines[++current];
+};
+  </code></pre>
+  <p>A text area is a gadget, so it receives the mouse events of its rectangle. If it covers a button that was created after it, the text area receives the clicks instead of the button (see <a href="gadget.html">Gadget</a>).</p>
+
+  <h2>Try it</h2>
+  <p>A dialog box: the text appears letter by letter. Click it to skip the animation, then click again for the next line.</p>
+  <div class="demo" data-title="TextArea letter by letter" data-width="1000" data-height="400">
+<script type="text/plain">
+import { Camera, Scene, TextArea } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
+
+const canvas = document.querySelector("#gameCanvas");
+const cam = Camera.create({ canvas, dimensions: { width: 1000, height: 400 }, backgroundColor: "#2b2d42" });
+
+const lines = [
+  "Welcome, traveller. The ${#ffd166 old forest} is dangerous at night.",
+  "Take this lantern. It will ${wave keep the shadows} away.",
+  "Click again to start over.\n${#ef476f Good luck!}"            // \n: new line
+];
+let current = 0;
+
+const dialog = TextArea.create({
+  value: lines[0],
+  dimensions: { width: 700, height: 130 },
+  position: { x: 150, y: 220 },
+  font: "26px sans-serif",
+  padding: [16, 24],                            // 16px above and below the text, 24px on the sides
+  color: "#edf2f4",
+  backgroundColor: "rgba(0, 0, 0, 0.5)",        // a text area has no background by default
+  border: { lineWidth: 2, color: "#8d99ae" },
+  borderRadius: [12],
+  letterByLetter: true,
+  framesPerLetter: 2,
+  onClick: () => {
+    if (!dialog.revealed) dialog.revealAll();     // skip the animation
+    else dialog.value = lines[current = (current + 1) % lines.length];   // next line
+  }
+});
+
+// A second text area, with the default look: only the text
+const title = TextArea.create({
+  value: "Click the dialog box",
+  dimensions: { width: 1000, height: 60 },
+  position: { x: 0, y: 60 },
+  font: "36px sans-serif",
+  color: "#8d99ae",
+  textAlign: "center"
+});
+
+const scene = Scene.create();
+scene.add(dialog);
+scene.add(title);
+
+function mainLoop() {
+  cam.clear();
+  scene.draw(cam);
+  cam.flipBuffer();
+  requestAnimationFrame(mainLoop);
+}
+mainLoop();
+</script>
+  </div>
+</main>
+<script src="../assets/nav.js"></script>
+<script src="../assets/highlight.js"></script>
+<script src="../assets/demo.js"></script>
+</body>
+</html>

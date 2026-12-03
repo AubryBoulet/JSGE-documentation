@@ -9,10 +9,10 @@
 <body>
 <main>
   <h1>Gadget</h1>
-  <p class="lead">The base class of interface widgets such as <a href="button.html">Button</a>. It draws a styled rectangle with an optional text, tracks the mouse, and fires events. Everything described here is available on every gadget.</p>
+  <p class="lead">The base class of interface widgets such as <a href="button.html">Button</a> and <a href="textArea.html">TextArea</a>. It draws a styled rectangle with an optional text, tracks the mouse, and fires events. Everything described here is available on every gadget.</p>
 
   <h2>Using a gadget</h2>
-  <p>A gadget is drawn through a <a href="scene.html">Scene</a>, or with <code>gadget.draw(camera, zOrder = 0)</code> on every frame. Its <code>position</code> is in world coordinates (the same as camera coordinates while the camera is not <a href="camera.html#scrolling">scrolled</a>) and its <code>dimension</code> is its size.</p>
+  <p>A gadget is drawn through a <a href="scene.html">Scene</a>, or with <code>gadget.draw(camera, zOrder = 0)</code> on every frame. Its <code>position</code> is in world coordinates (the same as camera coordinates while the camera is not <a href="camera.html#scrolling">scrolled</a>) and its <code>dimensions</code> is its size.</p>
   <pre><code class="language-js">
 scene.add(gadget);
 gadget.backgroundColor = "#4cc9f0";
@@ -29,7 +29,7 @@ gadget.onClick = () => console.log("clicked");
     <tr><td><code>onMouseEnter(camera)</code></td><td>When the mouse enters the gadget.</td></tr>
     <tr><td><code>onMouseLeave(camera)</code></td><td>When the mouse leaves it.</td></tr>
     <tr><td><code>onMouseOver(camera)</code></td><td>On every frame while the mouse is over it.</td></tr>
-    <tr><td><code>onActived()</code></td><td>When the mouse button is pressed on the gadget.</td></tr>
+    <tr><td><code>onPress()</code></td><td>When the mouse button is pressed on the gadget.</td></tr>
     <tr><td><code>onClick()</code></td><td>When the gadget is clicked. It receives no argument.</td></tr>
     <tr><td><code>mouseOver</code></td><td>Read-only boolean, <code>true</code> while the mouse is over the gadget.</td></tr>
   </table>
@@ -38,11 +38,13 @@ gadget.onClick = () => console.log("clicked");
   <table>
     <tr><th>Property</th><th>Description</th></tr>
     <tr><td><code>backgroundColor</code></td><td>Any CSS color. <code>"#fff"</code> by default.</td></tr>
+    <tr><td><code>color</code></td><td>Color of the text, any CSS color. <code>"#000"</code> by default. Color effects in the text markup take priority over it, see <a href="#text">Text</a>.</td></tr>
     <tr><td><code>border</code></td><td>Object <code>{ lineWidth = 1, color, style = "solid" }</code>, or <code>null</code> for no border. Without a <code>color</code>, the current background color is used.</td></tr>
     <tr><td><code>borderRadius</code></td><td>An array of pixels: <code>[all]</code>, <code>[top, bottom]</code> or <code>[topLeft, topRight, bottomLeft, bottomRight]</code>.</td></tr>
     <tr><td><code>boxShadow</code></td><td>One shadow, as an object <code>{ offsetX, offsetY, color, blur, inset }</code> or an array <code>[offsetX, offsetY, color, blur, inset]</code>, or several shadows as an array of those. As in CSS, the first shadow is painted on top. An <code>inset</code> shadow is drawn inside the gadget, without blur.</td></tr>
   </table>
-  <p>Shadows make the drawn area larger than the gadget, but they are not part of its <code>dimension</code> and do not react to the mouse.</p>
+  <p><code>padding</code> is the space between the edges of the gadget and its text, as in CSS: a number for every side, <code>[vertical, horizontal]</code> or <code>[top, right, bottom, left]</code>, in pixels (<code>0</code> by default). The text wraps inside the remaining area. Give at least the <code>lineWidth</code> of the border so the border does not cover the text. Reading <code>padding</code> returns <code>{top, right, bottom, left}</code>.</p>
+  <p>Shadows make the drawn area larger than the gadget, but they are not part of its <code>dimensions</code> and do not react to the mouse.</p>
 
   <h3>Hover and pressed styles</h3>
   <p><code>hoverStyle</code> and <code>activeStyle</code> are style overrides. They are layered over the normal style while they apply, and removed automatically afterwards: there is nothing to restore in <code>onMouseLeave</code>.</p>
@@ -53,14 +55,21 @@ gadget.onClick = () => console.log("clicked");
     <tr><td><code>activeStyle</code></td><td>the mouse button is held down and the mouse is over the gadget (on top of <code>hoverStyle</code>)</td></tr>
   </table>
   <pre><code class="language-js">
-gadget.hoverStyle  = { backgroundColor: "#90e0ef" };
+gadget.hoverStyle  = { backgroundColor: "#90e0ef", color: "white" };   // white text while hovered
 gadget.activeStyle = { boxShadow: [3, 3, "rgba(0, 0, 0, 0.5)"] };   // pressed: smaller shadow
 gadget.hoverStyle  = null;                                           // no hover style
   </code></pre>
-  <p>An override can contain <code>backgroundColor</code>, <code>border</code>, <code>borderRadius</code> and <code>boxShadow</code>, in the same formats as above. Only the listed properties are overridden. Assigning a new <code>hoverStyle</code> or <code>activeStyle</code> replaces the previous one, it does not merge with it. Changes made to the normal style while the mouse is over the gadget (in <code>onClick</code>, for example) are kept after the mouse leaves.</p>
+  <p>An override can contain <code>backgroundColor</code>, <code>color</code>, <code>border</code>, <code>borderRadius</code> and <code>boxShadow</code>, in the same formats as above. Only the listed properties are overridden. Assigning a new <code>hoverStyle</code> or <code>activeStyle</code> replaces the previous one, it does not merge with it. Changes made to the normal style while the mouse is over the gadget (in <code>onClick</code>, for example) are kept after the mouse leaves.</p>
 
-  <h2>Text</h2>
-  <p>The text is a <a href="text.html">Text</a>, so it supports the same effect markup. It is black by default. It starts at the top-left corner of the gadget; with <code>textAlign = "center"</code> it is centered both horizontally and vertically.</p>
+  <h2 id="text">Text</h2>
+  <p>The text is a <a href="text.html">Text</a>, so it supports the same effect markup. Its color is the <code>color</code> style property (black by default), which <code>hoverStyle</code> and <code>activeStyle</code> can override.</p>
+  <p><strong>Color effects take priority.</strong> Words colored with the markup (<code>${red …}</code>, <code>${grad(name) …}</code>…) keep their color in every state: <code>color</code>, including the one of <code>hoverStyle</code> and <code>activeStyle</code>, only applies to the other words. To make a whole label change color on hover, give it no color effect and use <code>color</code> instead.</p>
+  <pre><code class="language-js">
+button.value = "Play ${gold now}";
+button.color = "white";
+button.hoverStyle = { color: "black" };   // "Play" turns black on hover, "now" stays gold
+  </code></pre>
+  <p>The text starts at the top-left corner of the gadget; with <code>textAlign = "center"</code> it is centered both horizontally and vertically.</p>
   <table>
     <tr><th>Name</th><th>Description</th></tr>
     <tr><td><code>value</code></td><td>The text, with optional effect markup.</td></tr>
@@ -73,13 +82,15 @@ gadget.hoverStyle  = null;                                           // no hover
   <h2>Other members</h2>
   <table>
     <tr><th>Name</th><th>Description</th></tr>
-    <tr><td><code>position</code>, <code>dimension</code></td><td><code>{x, y}</code> and <code>{width, height}</code>. Set the dimension at creation: the text is sized from it.</td></tr>
+    <tr><td><code>position</code>, <code>dimensions</code></td><td><code>{x, y}</code> and <code>{width, height}</code>. Set the dimensions at creation: the text is sized from them.</td></tr>
+    <tr><td><code>name</code></td><td>Name of the gadget (string or <code>null</code>), used by <code>scene.get(name)</code>.</td></tr>
     <tr><td><code>draw(camera, zOrder = 0)</code></td><td>Queues the gadget on a camera for the current frame. Not needed if it is in a scene.</td></tr>
     <tr><td><code>destroy()</code></td><td>Stops the gadget from handling the mouse. Call it when you stop using a gadget, typically when you also remove it from its scene. Otherwise a gadget removed while the mouse is over it keeps receiving clicks.</td></tr>
+    <tr><td><code>toJSON()</code></td><td>Buttons and text areas return the options of their <code>create()</code>, with the raw <code>value</code> (effect markup included). Callbacks and transitions are not included: <a href="project.html">Project</a> writes the callbacks as handler names.</td></tr>
   </table>
 
   <h2>Creating a custom gadget</h2>
-  <p>Gadget is not exported by <code>jsge.js</code>. Import it from its file, with the same base URL as the engine so that both share one copy of the code. Extend it with <code>extends Gadget</code>: the constructor takes <code>{ position, dimension, value }</code> (an empty <code>value</code> means no text). Gadget handles the drawing, the hit testing and the events; your class adds its own state and reacts to it through the public properties.</p>
+  <p>Gadget is not exported by <code>jsge.js</code>. Import it from its file, with the same base URL as the engine so that both share one copy of the code. Extend it with <code>extends Gadget</code>: the constructor takes <code>{ position, dimensions, value }</code> (an empty <code>value</code> means no text). Gadget handles the drawing, the hit testing and the events; your class adds its own state and reacts to it through the public properties.</p>
   <p>The example below is a toggle switch. Its normal style depends on its state, so the hover and pressed overrides, which only touch the border, work in both states.</p>
   <pre><code class="language-js">
 import { Gadget } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/classes/gadget.js";
@@ -90,7 +101,7 @@ class Toggle extends Gadget {
   onChange;                                   // optional callback(checked)
 
   constructor(label, position, checked = false) {
-    super({ position, dimension: { width: 260, height: 50 }, value: "" });
+    super({ position, dimensions: { width: 260, height: 50 }, value: "" });
     this.#label = label;
     this.#checked = checked;
     this.font = "22px sans-serif";
@@ -130,7 +141,7 @@ class Toggle extends Gadget {
   onChange;                                   // optional callback(checked)
 
   constructor(label, position, checked = false) {
-    super({ position, dimension: { width: 260, height: 50 }, value: "" });
+    super({ position, dimensions: { width: 260, height: 50 }, value: "" });
     this.#label = label;
     this.#checked = checked;
     this.font = "22px sans-serif";
@@ -157,7 +168,7 @@ class Toggle extends Gadget {
 }
 
 const canvas = document.querySelector("#gameCanvas");
-const cam = new Camera({ canvas, position: { x: 0, y: 0 }, dimensions: { width: 1000, height: 280 }, backgroundColor: "#222" });
+const cam = Camera.create({ canvas, position: { x: 0, y: 0 }, dimensions: { width: 1000, height: 280 }, backgroundColor: "#222" });
 
 let status = "Nothing changed yet";
 const sound = new Toggle("Sound", { x: 370, y: 70 }, true);
@@ -165,7 +176,7 @@ const music = new Toggle("Music", { x: 370, y: 150 });
 sound.onChange = (checked) => { status = "Sound is " + (checked ? "on" : "off"); };
 music.onChange = (checked) => { status = "Music is " + (checked ? "on" : "off"); };
 
-const scene = new Scene();
+const scene = Scene.create();
 scene.add(sound);
 scene.add(music);
 
