@@ -53,6 +53,7 @@ const text = JSON.stringify(project, null, 2);   // calls project.toJSON()
     <tr><td><code>scenes</code></td><td><code>[]</code></td><td>Scenes to export, with their entities, elements, buttons, text areas and particle emitters. The camera of each scene is added automatically.</td></tr>
     <tr><td><code>startScene</code></td><td>the first scene</td><td>The scene the game starts with: one of the <code>scenes</code>.</td></tr>
     <tr><td><code>handlers</code></td><td><code>{}</code></td><td>Callbacks by name: a callback found here is written as its name.</td></tr>
+    <tr><td><code>templates</code></td><td><code>[]</code></td><td>Templates of objects, written as in the file. See <a href="#templates">Templates</a>.</td></tr>
     <tr><td><code>baseUrl</code></td><td>the page URL</td><td>URL where the JSON file will be stored: the image paths are written relative to it.</td></tr>
     <tr><td><code>defaults</code></td><td><code>false</code></td><td>Also write the options that have their default value. See <a href="#defaults">Default values</a>.</td></tr>
   </table>
@@ -87,9 +88,33 @@ const text = JSON.stringify(project, null, 2);   // calls project.toJSON()
     <li><strong>Sprites</strong> hold the options of <code>Sprite.load()</code>, with the <a href="animation.html#option"><code>animations</code></a> option for sprite sheets.</li>
     <li><strong>Cameras</strong> hold the options of <code>Camera.create()</code>. A child camera has <code>"parent": "cameraName"</code>.</li>
     <li><strong>Scenes</strong> have a <code>name</code>, the name of the <code>camera</code> that draws them and the path of their <code>script</code> (kept for the visual editor, see <a href="scene.html#options">Scene options</a>), their <code>bounds</code>, and their <code>onEnter</code>, <code>onLeave</code>, <code>onUpdate</code> and <code>onLeaveBounds</code> callbacks. <code>startScene</code> names the scene the game starts with: the first scene when it is left out.</li>
-    <li><strong>Scene objects</strong> hold the options of their <code>create()</code>, plus <code>type</code> (<code>Entity</code>, <code>GameElement</code>, <code>Button</code>, <code>TextArea</code>, <code>ParticleEmitter</code> or <code>TileMap</code>) and <code>zOrder</code>. <code>sprite</code> is a sprite name. <code>assigns</code> holds the properties added with <code>assign()</code> (JSON values only, functions are skipped).</li>
+    <li><strong>Scene objects</strong> hold the options of their <code>create()</code>, plus <code>type</code> (<code>Entity</code>, <code>GameElement</code>, <code>Button</code>, <code>TextArea</code>, <code>ParticleEmitter</code> or <code>TileMap</code>) and <code>zOrder</code>. <code>sprite</code> is a sprite name. <code>assigns</code> holds the properties added with <code>assign()</code> (JSON values only, functions are skipped). <code>script</code> is the path of the script holding the handlers of the object, kept for the visual editor like the scene script (the engine does not load it). An object made from a <a href="#templates">template</a> has <code>template</code> instead of <code>type</code>.</li>
+    <li><strong>Templates</strong> describe kinds of objects used in several places. See <a href="#templates">Templates</a>.</li>
   </ul>
   <p>The file can be written by hand: every option left out takes its default value. An error tells where the problem is, for example <code>Project.load: scenes[0].objects[3] ("player"): sprite "hero" not found</code>.</p>
+
+  <h2 id="templates">Templates</h2>
+  <p>A template describes a kind of object once (a slime, a coin, a door…): its type, its options, its handlers and its state. The objects of the scenes then only write what is their own, usually a name and a position. Any type of scene object can be a template.</p>
+  <pre><code class="language-js">
+{
+  "templates": [
+    { "name": "slime", "type": "Entity", "sprite": "slime", "physic": true, "blockedAt": 1, "group": "slime",
+      "gravity": { "y": 0.5 }, "script": "scripts/slime.js", "onUpdate": "slime.patrol",
+      "assigns": { "direction": -1, "speed": 1 } }
+  ],
+  "scenes": [{ "name": "level1", "objects": [
+    { "template": "slime", "name": "slime1", "position": { "x": 400, "y": 200 } },
+    { "template": "slime", "name": "slime2", "position": { "x": 900, "y": 200 }, "assigns": { "speed": 2 } }
+  ] }]
+}
+  </code></pre>
+  <ul>
+    <li>An object with <code>"template"</code> starts from the template, and its own keys replace the ones of the template. Its <code>type</code> comes from the template (if it writes one, it must be the same). <code>assigns</code> are merged key by key: <code>slime2</code> changes its speed and keeps its direction. The <code>zOrder</code> of the template is used unless the object has its own.</li>
+    <li>The text (<code>value</code>) of a <code>Button</code> or a <code>TextArea</code> is never taken from the template: each one writes its own.</li>
+    <li>The link is used when the project is loaded and exported: once created, each object lives on its own, and changing the template during the game does not change it. The object remembers its template in <code>obj.template</code>, and <code>toJSON()</code> writes it as the template and what differs from it (a value back to the engine default while the template sets another one is written too).</li>
+    <li>In a template, sprites and handlers are given by their names, as in the rest of the file. A template cannot use another template.</li>
+    <li><code>project.fromTemplate("slime", { position: { x, y } }, [{ speed: 2 }])</code> creates an object from a template during the game, added to no scene: <code>scene.add(obj)</code>. The options of the <code>create()</code> of its type and the <code>assigns</code> replace the values of the template. To copy an object as it is now instead, use <a href="entity.html#cloning"><code>clone()</code></a>.</li>
+  </ul>
 
   <h2 id="screens">Changing screens</h2>
   <p>Each screen of the game (main menu, level 1, level 2…) is a scene. <code>project.goTo(scene)</code> makes a scene the <code>currentScene</code>, and the game loop draws the current scene: the change shows on the next frame.</p>
@@ -119,7 +144,7 @@ project.goTo("level1", { reset: true }); // restart the level from the file
 
   <h2 id="handlers">Callbacks</h2>
   <p>Functions cannot be stored in JSON. A callback is written as a name (<code>"onClick": "start"</code>) and the game gives the functions with the <code>handlers</code> option. A name missing from the handlers is ignored, with a warning. On export, a callback that is not in the handlers is not written, with a warning too.</p>
-  <p>The callbacks handled are <code>onUpdate</code>, <code>postProcess</code> and <code>onMouseMove</code> for cameras, <code>onEnter</code>, <code>onLeave</code>, <code>onUpdate</code> and <code>onLeaveBounds</code> for scenes, <code>onCollision</code> for elements, <code>onLand</code> for entities, and <code>onClick</code>, <code>onPress</code>, <code>onMouseEnter</code>, <code>onMouseLeave</code>, <code>onMouseOver</code> for buttons and text areas.</p>
+  <p>The callbacks handled are <code>onUpdate</code>, <code>postProcess</code> and <code>onMouseMove</code> for cameras, <code>onEnter</code>, <code>onLeave</code>, <code>onUpdate</code> and <code>onLeaveBounds</code> for scenes, <code>onCollision</code> and <code>onUpdate</code> for elements, <code>onLand</code>, <code>onUpdate</code> and <code>onCollision</code> for entities, and <code>onClick</code>, <code>onPress</code>, <code>onMouseEnter</code>, <code>onMouseLeave</code>, <code>onMouseOver</code> for buttons and text areas.</p>
 
   <h2>Image paths</h2>
   <p>Image paths (sprite <code>src</code>, camera and button <code>backgroundImage</code>) are relative to the JSON file, like in CSS. A project in <code>levels/level1.json</code> with <code>"src": "../assets/hero.png"</code> loads <code>assets/hero.png</code>, wherever the page is. Full URLs and <code>data:</code> URLs are kept as they are.</p>
@@ -139,13 +164,15 @@ project.goTo("level1", { reset: true }); // restart the level from the file
     <tr><td><code>startScene</code></td><td>The scene the game starts with: the one named in the file, else the first scene (<code>null</code> without scenes).</td></tr>
     <tr><td><code>goTo(scene, { reset })</code></td><td>Makes a scene (or the scene with this name) the current scene. Returns it. See <a href="#screens">Changing screens</a>.</td></tr>
     <tr><td><code>currentScene</code></td><td>The current scene, set by <code>goTo()</code> (<code>null</code> before).</td></tr>
+    <tr><td><code>fromTemplate(name, options, assigns)</code></td><td>Creates an object from a template, added to no scene. See <a href="#templates">Templates</a>.</td></tr>
+    <tr><td><code>templates</code>, <code>template(name)</code></td><td>Copies of the templates (JSON), or of the template with this name (<code>null</code> if none).</td></tr>
     <tr><td><code>handlers</code>, <code>baseUrl</code>, <code>defaults</code></td><td>Same as the options.</td></tr>
     <tr><td><code>Project.FORMAT</code>, <code>Project.VERSION</code></td><td>Static. <code>"jsge"</code> and the newest file version this engine reads (<code>1</code>).</td></tr>
   </table>
 
   <h2>Limits</h2>
   <ul>
-    <li>Not exported: the drawing of a sprite made with <code>Sprite.create()</code> (only its size, with a warning), the collisions registered with <code>addColisionWithEntity()</code>, text gradients, gadget transitions and the light engine.</li>
+    <li>Not exported: the drawing of a sprite made with <code>Sprite.create()</code> (only its size, with a warning), the collisions registered with the deprecated <code>addColisionWithEntity()</code> (the <code>group</code> and <code>collidesWith</code> of the objects are exported), text gradients, gadget transitions and the light engine.</li>
     <li><a href="text.html">Texts</a> are not part of project files for now.</li>
     <li>An object placed in two scenes is exported twice, and loaded as two objects.</li>
   </ul>

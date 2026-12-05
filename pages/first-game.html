@@ -52,7 +52,7 @@ ballSprite.ctx.fill();
   <p>An <code>Entity</code> pairs a sprite with a position. With <code>physic: true</code> it detects collisions. <code>Entity.create(options, [objects])</code> also lets you attach your own properties and methods to it (hit points, damage…).</p>
   <pre><code class="language-js">
 const ball   = Entity.create({ sprite: ballSprite,   position: { x: 495, y: 550 }, physic: true });
-const paddle = Entity.create({ sprite: paddleSprite, position: { x: 450, y: 560 } });
+const paddle = Entity.create({ sprite: paddleSprite, group: "paddle", position: { x: 450, y: 560 } });
   </code></pre>
 
   <h2>5. Group everything in a scene</h2>
@@ -66,14 +66,13 @@ scene.add(paddle);
   </code></pre>
 
   <h2>6. Handle collisions</h2>
-  <p>Collisions are declared from the “active” entity. The callback receives the entity that was hit. (Note the spelling of the API: <code>addColision…</code>, with a single “l”.)</p>
+  <p>Collisions work by groups: each block gets <code>group: "block"</code> and the paddle <code>group: "paddle"</code> when they are created. The ball, the “active” entity, lists the groups it collides with in <code>collidesWith</code>, and its <code>onCollision</code> receives the object it touches.</p>
   <pre><code class="language-js">
-ball.addColisionWithArrayOfEntities(blocks, (block) => {
-  scene.remove(block);                    // the block disappears
-  ball.removeColisionWithEntity(block);   // and no longer counts for collisions
-  ball.velocity.y *= -1;                  // bounce
-});
-ball.addColisionWithEntity(paddle, () => { ball.velocity.y *= -1; });
+ball.collidesWith = ["block", "paddle"];
+ball.onCollision = (ball, other) => {
+  if (other.group === "block") other.destroy();   // the block disappears
+  ball.velocity.y *= -1;                          // bounce
+};
   </code></pre>
 
   <h2>7. Game logic with <code>onUpdate</code></h2>
@@ -126,11 +125,11 @@ paddleSprite.ctx.fillRect(0, 0, 100, 30);
 const blocks = [];
 for (let row = 0; row < 4; row++) {
   for (let col = 0; col < 20; col++) {
-    blocks.push(Entity.create({ sprite: blockSprite, position: { x: bw * col, y: 50 + bh * row } }));
+    blocks.push(Entity.create({ sprite: blockSprite, group: "block", position: { x: bw * col, y: 50 + bh * row } }));
   }
 }
 const ball = Entity.create({ sprite: ballSprite, position: { x: 495, y: 550 }, physic: true });
-const paddle = Entity.create({ sprite: paddleSprite, position: { x: 450, y: 560 } });
+const paddle = Entity.create({ sprite: paddleSprite, group: "paddle", position: { x: 450, y: 560 } });
 let ballMoving = false;
 const speed = 5;
 
@@ -140,22 +139,23 @@ scene.addArray(blocks);
 scene.add(ball);
 scene.add(paddle);
 
-// --- Collisions ---
-ball.addColisionWithArrayOfEntities(blocks, (block) => {
-  scene.remove(block);
-  ball.removeColisionWithEntity(block);
-  if (ball.position.x < block.position.x || ball.position.x > block.position.x + bw) {
-    ball.velocity.x *= -1;
+// --- Collisions: the ball collides with the groups "block" and "paddle" ---
+ball.collidesWith = ["block", "paddle"];
+ball.onCollision = (ball, other) => {
+  if (other.group === "block") {
+    other.destroy();
+    if (ball.position.x < other.position.x || ball.position.x > other.position.x + bw) {
+      ball.velocity.x *= -1;
+    } else {
+      ball.velocity.y *= -1;
+    }
   } else {
     ball.velocity.y *= -1;
+    // the bounce angle depends on where the ball hits the paddle
+    const offset = (ball.position.x + 5) - (paddle.position.x + 50);
+    ball.velocity.x = Math.sin((offset / 50) * Math.PI / 4) * speed;
   }
-});
-ball.addColisionWithEntity(paddle, () => {
-  ball.velocity.y *= -1;
-  // the bounce angle depends on where the ball hits the paddle
-  const offset = (ball.position.x + 5) - (paddle.position.x + 50);
-  ball.velocity.x = Math.sin((offset / 50) * Math.PI / 4) * speed;
-});
+};
 
 // --- Game logic, called on every new frame ---
 cam.onUpdate = () => {

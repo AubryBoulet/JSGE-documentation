@@ -9,23 +9,28 @@
 </head>
 <body>
 <main>
-  <span class="badge">v0.1 · pre-alpha</span><span class="badge">ES6+</span><span class="badge">0 dependencies</span>
+  <span class="badge">v0.2 · alpha</span><span class="badge">ES6+</span><span class="badge">0 dependencies</span>
   <h1>🎮 JSGE</h1>
-  <p class="lead"><strong>Just a Simple Game Engine</strong>: a lightweight 2D game engine written in pure JavaScript (ES6+), with zero dependencies. Designed for rapid game prototyping with advanced visual effects.</p>
-  <p>It’s a good fit for prototyping game mechanics, learning game development, personal projects or small HTML5 games, and experimenting with Canvas and animations.</p>
+  <p class="lead"><strong>Just a Simple Game Engine</strong>: a lightweight 2D game engine written in pure JavaScript (ES6+), with zero dependencies. It draws on an HTML canvas and runs in any modern browser, without a build step.</p>
+  <p>It’s a good fit for prototyping game mechanics, learning game development, personal projects or small HTML5 games, and experimenting with canvas, particles and lights.</p>
   <p><a href="https://github.com/AubryBoulet/JSGE">Source code on GitHub</a></p>
 
   <h2>Features</h2>
   <div class="grid">
-    <div class="card"><h3>🎇 Particle system</h3><p>Fire, smoke, explosions, with precise control over speed, color and lifetime.</p></div>
-    <div class="card"><h3>💡 Light engine</h3><p>Basic mask-based lighting. No true shadow casting yet: a raycasting-based system is planned.</p></div>
-    <div class="card"><h3>📹 Nested cameras</h3><p>Parallax and filter effects with child cameras. The parent camera takes care of clearing their content.</p></div>
-    <div class="card"><h3>🎭 Scene management</h3><p>Optimized element organization with automatic z-order sorting.</p></div>
-    <div class="card"><h3>🎨 Animated backgrounds</h3><p>Parallax, loops and velocity for dynamic backgrounds.</p></div>
-    <div class="card"><h3>🔄 Smooth transitions</h3><p>A large library of easing functions.</p></div>
-    <div class="card"><h3>🎮 Entity system</h3><p>Game object management: position, rotation, physics and collisions.</p></div>
-    <div class="card"><h3>💾 Project files</h3><p>Export sprites, cameras and scenes to JSON and load them back with <a href="pages/project.html">Project</a>.</p></div>
+    <div class="card"><h3>🎮 Entities</h3><p>Game objects with sprites, animations, velocity, rotation, scale, opacity and their own behaviour (<code>onUpdate</code>). They can be cloned. <a href="pages/entity.html">Entity</a></p></div>
+    <div class="card"><h3>💥 Collisions</h3><p>Objects belong to a <code>group</code>, entities list the groups they collide with (<code>collidesWith</code>) and receive <code>onCollision</code>. Big groups use a spatial grid: thousands of objects at 60 FPS. <a href="pages/entity.html#collisions">Collisions</a></p></div>
+    <div class="card"><h3>🧱 Blocking and gravity</h3><p>Terrain heights, entities blocked by walls, floors and other entities, gravity on any axis, jumps, landing and planes (bridges). <a href="pages/entity.html">Entity</a></p></div>
+    <div class="card"><h3>🗺️ Tile maps</h3><p>Tilesets and maps with several layers; only the visible cells are drawn. <a href="pages/tileMap.html">TileMap</a></p></div>
+    <div class="card"><h3>🖼️ Sprites and animations</h3><p>Sprite sheets, named animations, hitboxes per frame. <a href="pages/sprite.html">Sprite</a></p></div>
+    <div class="card"><h3>📹 Cameras</h3><p>Scrolling, an entity followed with a dead zone and smoothing, nested cameras for parallax and filters, animated backgrounds. <a href="pages/camera.html">Camera</a></p></div>
+    <div class="card"><h3>🎭 Scenes</h3><p>Objects sorted by z-order, scene changes (<code>project.goTo</code>), bounds of the level. <a href="pages/scene.html">Scene</a></p></div>
+    <div class="card"><h3>📦 Projects</h3><p>A whole game (sprites, cameras, scenes, templates) saved to and loaded from JSON. <a href="pages/project.html">Project</a></p></div>
+    <div class="card"><h3>🎇 Particles</h3><p>Fire, smoke, explosions, with control over speed, color and lifetime. <a href="pages/particleEmitter.html">ParticleEmitter</a></p></div>
+    <div class="card"><h3>💡 Lights</h3><p>Basic mask-based lighting, without shadow casting. <a href="pages/maskLightEngine.html">Light engine</a></p></div>
+    <div class="card"><h3>🔤 Texts and buttons</h3><p>Texts with effects (wave, shake, blink, colors), buttons and text areas. <a href="pages/text.html">Text</a></p></div>
+    <div class="card"><h3>🔄 Transitions</h3><p>A large library of easing functions. <a href="pages/transition.html">Transition</a></p></div>
   </div>
+  <p>The game keeps its frame rate (<code>targetFPS</code>, 60 by default) on every screen: it runs at the same speed on a 60 Hz, 75 Hz or 144 Hz screen.</p>
 
   <h2>Installation</h2>
   <p>The quickest way is to import JSGE from the jsDelivr CDN, in an ES module.</p>
@@ -42,9 +47,10 @@
   });
 &lt;/script>
   </code></pre>
+  <p><code>@main</code> always serves the latest version. To keep a game on a fixed version, use a commit or a tag instead of <code>main</code> in the URL. The engine uses ES modules: open your page through a local web server (for example <code>npx serve</code>), not as a <code>file://</code> page.</p>
   <p>For development, clone the repository (<code>git clone https://github.com/AubryBoulet/JSGE.git</code>) and import from <code>JSGE/jsge.js</code>, the entry point that re-exports every class:</p>
   <div class="chips">
-    <span>Camera</span><span>Scene</span><span>Entity</span><span>Sprite</span><span>Text</span><span>Button</span><span>TextArea</span><span>GameElement</span><span>Transition</span><span>ParticleEmitter</span><span>Project</span>
+    <span>Camera</span><span>Scene</span><span>Entity</span><span>Sprite</span><span>Text</span><span>Button</span><span>TextArea</span><span>GameElement</span><span>Transition</span><span>ParticleEmitter</span><span>Project</span><span>TileMap</span>
   </div>
 
   <h2>Creating objects</h2>
@@ -120,6 +126,8 @@ gameLoop();
         <li>Always use a <code>Scene</code>: <code>scene.draw(camera)</code> followed by <code>camera.flipBuffer()</code> is mandatory.</li>
         <li>Call <code>flipBuffer()</code> manually: nothing is displayed without it.</li>
         <li>Call <code>camera.clear()</code> every frame to avoid visual artifacts.</li>
+        <li>Put the game code in <code>onUpdate</code> (of an entity, a scene or the camera): it runs once per frame of the game, at <code>targetFPS</code>, whatever the refresh rate of the screen.</li>
+        <li>Scroll with the camera: <code>camera.follow(entity)</code> follows a player (see <a href="pages/camera.html#follow">Following an entity</a>), <code>camera.scrollX()</code> / <code>scrollY()</code> move the view.</li>
         <li>Limit the number of light emitters: the light engine uses several canvases.</li>
       </ul>
     </div>
@@ -128,21 +136,23 @@ gameLoop();
       <ul>
         <li>Private methods (starting with <code>_</code> or <code>#</code>): incorrect use can crash the engine.</li>
         <li>Drawing a <code>GameElement</code> without a <code>Scene</code>: elements have no <code>draw()</code> method of their own, and they only act as ground or trigger collisions while they are in a scene.</li>
-        <li>Using <code>moveCamera()</code> for scrolling: it moves the camera on the canvas. Use <code>camera.scrollX()</code> / <code>scrollY()</code> instead (see <a href="pages/camera.html#scrolling">Scrolling</a>).</li>
+        <li>Using <code>moveCamera()</code> for scrolling: it moves the camera on the canvas. Use <code>camera.follow()</code> or <code>camera.scrollX()</code> / <code>scrollY()</code> instead (see <a href="pages/camera.html#scrolling">Scrolling</a>).</li>
+        <li>Deprecated APIs: they still work in 0.2 and log a warning (for example <code>addColisionWithEntity()</code>, replaced by <code>group</code> / <code>collidesWith</code> / <code>onCollision</code>). The <a href="pages/migration.html">migration guide</a> lists them.</li>
       </ul>
     </div>
   </div>
 
   <h2>Roadmap</h2>
   <table>
-    <tr><th>Version</th><th>Planned</th><th>Status</th></tr>
-    <tr><td>0.1</td><td>Core engine: particles, basic lighting, cameras, scenes</td><td>✅ Current</td></tr>
-    <tr><td>0.2</td><td>Stabilization and optimization, multitasking for the draw phases</td><td>🚧 Planned</td></tr>
-    <tr><td>0.3</td><td>Advanced collisions, basic audio, spritesheets</td><td>⏳ Planned</td></tr>
-    <tr><td>0.4</td><td>Advanced lighting with raycasting shadows, particle improvements</td><td>⏳ Planned</td></tr>
+    <tr><th>Version</th><th>Content</th><th>Status</th></tr>
+    <tr><td>0.1</td><td>Core engine: particles, basic lighting, cameras, scenes</td><td>✅ Done</td></tr>
+    <tr><td>0.2 alpha</td><td>Options API (<code>create({...})</code>), tile maps, blocking and gravity, groups and collisions with a spatial grid, camera following, templates and JSON projects, same speed on every screen</td><td>✅ Current</td></tr>
+    <tr><td>0.2.x alpha</td><td>Platforms crossed from below, anchoring (moving platforms carrying entities, an object attached to another)</td><td>🚧 Planned</td></tr>
+    <tr><td>Beta</td><td>Input (keyboard, mouse, gamepads), sound</td><td>⏳ Planned</td></tr>
+    <tr><td>Later</td><td>Lighting with raycast shadows, particle improvements</td><td>⏳ Future</td></tr>
     <tr><td>1.0</td><td>Stable version with the full feature set</td><td>⏳ Future</td></tr>
   </table>
-  <p>⚠️ JSGE is in pre-alpha: the API may change before 1.0. Use it for prototyping and testing, not for production projects.</p>
+  <p>⚠️ JSGE is in alpha: the main features are there, but the API may still change before 1.0 (deprecated APIs log a warning before they are removed). Use it for prototypes, game jams and personal projects; it is not recommended for production yet.</p>
 
   <footer>Found a bug, have an idea, or a correction for this documentation? Open an <a href="https://github.com/AubryBoulet/JSGE/issues">issue</a> or a pull request.</footer>
 </main>

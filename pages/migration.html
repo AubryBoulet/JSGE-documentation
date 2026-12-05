@@ -35,6 +35,8 @@
     <tr><td><code>new Scene()</code></td><td><code>Scene.create()</code></td></tr>
     <tr><td><code>Element.create({ sprite, position, scale })</code></td><td><code>GameElement.create({ sprite, position, scale })</code></td></tr>
     <tr><td><code>entity.flippedX = true</code> after creation</td><td>also possible as an option: <code>Entity.create({ …, flippedX: true })</code></td></tr>
+    <tr><td><code>player.addColisionWithArrayOfEntities(coins, take)</code> (deprecated)</td><td>groups: <code>Entity.create({ …, group: "coin" })</code> for each coin, and <code>Entity.create({ …, physic: true, collidesWith: ["coin"], onCollision: (player, coin) =&gt; … })</code> for the player. See <a href="entity.html#collisions">Collisions</a>.</td></tr>
+    <tr><td><code>addColisionWithEntity()</code>, <code>removeColisionWithEntity()</code>, <code>entity.physics</code> (deprecated)</td><td>the groups too: change <code>collidesWith</code> or the <code>group</code> of the other object, or test <code>other</code> in <code>onCollision</code>.</td></tr>
   </table>
   <p>Entities accept the new options <code>flippedX</code>, <code>flippedY</code>, <code>autoUpdate</code> and <code>name</code>. Elements gain <code>flippedX</code>, <code>flippedY</code>, <code>name</code>, an <a href="element.html#collisions"><code>onCollision</code></a> callback and a <code>destroy()</code> method.</p>
 

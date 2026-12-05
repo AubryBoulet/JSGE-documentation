@@ -33,7 +33,7 @@ scene.add(fire, 1);       // drawn above z-order 0
     <tr><td><code>startEmission(endCallback)</code></td><td>Starts emitting. The optional callback is called with the emitter once emission is over and every particle is gone.</td></tr>
     <tr><td><code>stopEmission()</code></td><td>Stops emitting. Existing particles finish their life.</td></tr>
     <tr><td><code>draw(camera, zOrder = 0)</code></td><td>Queues the emitter on a camera for the current frame. Not needed if the emitter is in a <a href="scene.html">Scene</a>.</td></tr>
-    <tr><td><code>clone()</code></td><td>Returns a new emitter with the same settings (the <code>name</code> is not copied). Use it to have several bursts at the same time, since one emitter has a single running emission.</td></tr>
+    <tr><td><code>clone(options)</code></td><td>Returns a new emitter with the same settings and name, not emitting; <code>options</code> (those of <code>create()</code>) replace the copied ones, e.g. <code>clone({ position: { x, y } })</code>. Use it to have several bursts at the same time, since one emitter has a single running emission.</td></tr>
     <tr><td><code>toJSON()</code></td><td>Returns the options of <code>ParticleEmitter.create()</code> describing the emitter. Used by <a href="project.html">Project</a>.</td></tr>
   </table>
 
@@ -59,8 +59,7 @@ scene.add(fire, 1);       // drawn above z-order 0
   <h2>Several bursts: clone the emitter</h2>
   <p>While an emitter is running, calling <code>startEmission()</code> again would restart it. For effects that can overlap (impacts, explosions), clone a template, add the clone to the scene, and remove it when it is done:</p>
   <pre><code class="language-js">
-const burst = burstTemplate.clone();
-burst.position = { x: 300, y: 200 };
+const burst = burstTemplate.clone({ position: { x: 300, y: 200 } });
 burst.startEmission((emitter) => scene.remove(emitter));
 scene.add(burst, 1);
   </code></pre>
@@ -91,8 +90,7 @@ const template = ParticleEmitter.create({
 
 canvas.addEventListener("click", () => {
   const mouse = cam.cameraMousePosition;
-  const explosion = template.clone();
-  explosion.position = { x: mouse.x, y: mouse.y };
+  const explosion = template.clone({ position: { x: mouse.x, y: mouse.y } });
   explosion.startEmission((emitter) => scene.remove(emitter));   // clean up when finished
   scene.add(explosion, 1);
 });

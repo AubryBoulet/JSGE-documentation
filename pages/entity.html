@@ -33,6 +33,10 @@ const player = Entity.create({
     <tr><td><code>gravity</code></td><td><code>null</code></td><td>Pull on one axis in pixels per frame², with <code>physic</code>: <code>{y: 0.5}</code> downward, <code>{y: -0.5}</code> upward, <code>{x: ±0.5}</code> sideways. See <a href="#gravity">Gravity</a>.</td></tr>
     <tr><td><code>maxFallSpeed</code></td><td><code>null</code></td><td>Highest fall speed in pixels per frame. <code>null</code>: no limit.</td></tr>
     <tr><td><code>onLand</code></td><td><code>null</code></td><td>Called once when the entity lands: <code>onLand(entity, speed)</code>, <code>speed</code> being the fall speed at the impact.</td></tr>
+    <tr><td><code>onUpdate</code></td><td><code>null</code></td><td>Behaviour of the entity, called at the start of each update: <code>onUpdate(entity)</code>. See <a href="#behaviour">Behaviour</a>.</td></tr>
+    <tr><td><code>group</code></td><td><code>null</code></td><td>Kind of object, a string such as <code>"slime"</code> or <code>"coin"</code>. See <a href="#collisions">Collisions</a>.</td></tr>
+    <tr><td><code>collidesWith</code></td><td><code>[]</code></td><td>Groups of the entities and elements this entity collides with, e.g. <code>["slime", "coin"]</code>. Needs <code>physic</code>. See <a href="#collisions">Collisions</a>.</td></tr>
+    <tr><td><code>onCollision</code></td><td><code>null</code></td><td>Called while the entity touches an object of these groups: <code>onCollision(entity, other)</code>.</td></tr>
     <tr><td><code>velocity</code></td><td><code>{x:0, y:0}</code></td><td>Pixels added to the position on every frame the entity is updated.</td></tr>
     <tr><td><code>acceleration</code></td><td><code>{x:0, y:0}</code></td><td>When set, the entity does not move at full <code>velocity</code> at once: its speed grows by this amount on each frame until it reaches the velocity. <code>resetAcceleration()</code> starts it again from zero.</td></tr>
     <tr><td><code>flippedX</code>, <code>flippedY</code></td><td><code>false</code></td><td>Mirror the entity horizontally or vertically.</td></tr>
@@ -42,6 +46,7 @@ const player = Entity.create({
     <tr><td><code>origin</code></td><td><code>null</code></td><td>Point the sprite rotates around, <code>{x, y}</code> in pixels of the frame (before scaling). <code>null</code>: the center of the frame.</td></tr>
     <tr><td><code>currentAnimation</code></td><td>–</td><td>Name of the animation to play, for an animated sprite. See <a href="#animation">Animation</a>.</td></tr>
     <tr><td><code>autoUpdate</code></td><td><code>true</code></td><td>Update the entity every time it is drawn. See <a href="#drawing">Drawing and updating</a>.</td></tr>
+    <tr><td><code>script</code></td><td><code>null</code></td><td>Path of the script holding the handlers of the entity (<code>"scripts/slime.js"</code>), kept for the visual editor and exported. See <a href="project.html#templates">Templates</a>.</td></tr>
     <tr><td><code>name</code></td><td><code>null</code></td><td>A name, used by <code>scene.get(name)</code>.</td></tr>
   </table>
   <p><code>Entity.create(options, assigns)</code> also accepts an array of objects as second argument. Their properties and methods are copied onto the entity (hit points, a <code>takeDamage()</code> function…). An existing property is never overwritten, a warning is logged instead. <code>entity.assign(assigns, { overwrite: true })</code> does the same later and can overwrite.</p>
@@ -55,16 +60,92 @@ const block = Entity.create({ sprite }, [{
   <h2 id="drawing">Drawing and updating</h2>
   <p>Add the entity to a <a href="scene.html">Scene</a> (recommended), or call <code>entity.draw(camera, zOrder = 0)</code> every frame to queue it directly on a camera (the z-order is then recomputed each frame). By default an entity updates itself (position, collisions) every time it is drawn on a new frame. Set <code>autoUpdate = false</code> to call <code>entity.update()</code> yourself.</p>
 
-  <h2>Collisions</h2>
-  <p>Collisions are declared on the active entity, which must have <code>physic: true</code>. The callback receives the entity that was hit, and is called on every update while the two overlap. The hit box is the hit box of the current <a href="animation.html">animation</a> or, for a sprite without animation, the sprite size, multiplied by the scale. (Note the spelling of the API: <code>addColision…</code>, with a single “l”.)</p>
+  <h2 id="behaviour">Behaviour (onUpdate)</h2>
+  <p><code>onUpdate(entity)</code> gives the entity its own behaviour: it is called at the start of each update, before the entity moves, so a <code>velocity</code> set in it applies in the same frame. The entity carries its behaviour wherever it is added: the scene code does not need to know it. Its own state goes in the properties given by <code>assigns</code>, one copy per entity.</p>
   <pre><code class="language-js">
-player.addColisionWithEntity(wall, (wall) => { /* … */ });
-player.addColisionWithArrayOfEntities(coins, (coin) => {
-  scene.remove(coin);
-  player.removeColisionWithEntity(coin);   // stop checking this one
-});
+function patrol(slime) {
+  if (slime.blocked.left || slime.blocked.right) slime.direction = -slime.direction;  // turn back against a wall
+  slime.velocity = { x: slime.direction * slime.speed, y: 0 };
+  slime.flippedX = slime.direction > 0;
+}
+const slime = Entity.create({ sprite, physic: true, blockedAt: 1, onUpdate: patrol }, [{ direction: -1, speed: 1 }]);
   </code></pre>
-  <p>For static targets (coins, spikes, finish lines…), you can instead put the callback on a <a href="element.html#collisions">GameElement</a> with its <code>onCollision</code> option: every entity with <code>physic: true</code> then triggers it, without registering anything on the entities.</p>
+  <ul>
+    <li>In a frame, the camera <code>onUpdate</code> is called first, then the scene <code>onUpdate</code>, then the <code>onUpdate</code> of the objects in their drawing order (z-order).</li>
+    <li>It is called while the entity is hidden too (<code>visible: false</code>). With <code>autoUpdate: false</code>, only when you call <code>update()</code>.</li>
+    <li>An entity destroyed in its <code>onUpdate</code> (<code>entity.destroy()</code>) neither moves nor is drawn in that frame. Added to a scene again, it is updated again.</li>
+    <li>In a <a href="project.html">Project</a> file, <code>onUpdate</code> is written as a handler name, like the other callbacks.</li>
+  </ul>
+  <div class="demo" data-title="Entities with their own behaviour" data-width="1000" data-height="400">
+<script type="text/plain">
+import { Camera, Sprite, Scene, Entity } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
+
+const canvas = document.querySelector("#gameCanvas");
+const cam = Camera.create({ canvas, dimensions: { width: 1000, height: 400 }, backgroundColor: "#1d2433" });
+const blob = Sprite.create({ dimensions: { width: 40, height: 30 } });
+blob.ctx.fillStyle = "#7bd88f";
+blob.ctx.beginPath();
+blob.ctx.ellipse(20, 18, 20, 12, 0, 0, 2 * Math.PI);
+blob.ctx.fill();
+blob.ctx.fillStyle = "#1d2433";
+blob.ctx.fillRect(10, 12, 5, 5);
+
+// The behaviour: walk between two limits, then fade away and destroy itself.
+// Each blob has its own state (assigns): nothing else in the game knows about it.
+function wander(entity) {
+  if (entity.position.x < entity.left || entity.position.x > entity.right) entity.direction = -entity.direction;
+  entity.velocity = { x: entity.direction * entity.speed, y: 0 };
+  entity.flippedX = entity.direction > 0;
+  entity.life--;
+  entity.opacity = Math.min(1, entity.life / 60);
+  if (entity.life <= 0) entity.destroy();
+}
+
+const scene = Scene.create();
+function spawn(x, y) {
+  scene.add(Entity.create({ sprite: blob, position: { x, y }, onUpdate: wander }, [{
+    direction: Math.random() < 0.5 ? -1 : 1, speed: 1 + Math.random() * 3,
+    left: x - 150, right: x + 150, life: 400 + Math.floor(Math.random() * 300),
+  }]));
+}
+for (let i = 0; i < 6; i++) spawn(100 + i * 160, 60 + (i % 3) * 110);
+// A click adds a blob: it comes with its behaviour
+canvas.addEventListener("click", (event) => {
+  const box = canvas.getBoundingClientRect();
+  spawn((event.clientX - box.left) * canvas.width / box.width - 20, (event.clientY - box.top) * canvas.height / box.height - 15);
+});
+
+function mainLoop() {
+  cam.clear();
+  scene.draw(cam);
+  cam.flipBuffer();
+  requestAnimationFrame(mainLoop);
+}
+mainLoop();
+</script>
+  </div>
+
+  <h2 id="collisions">Collisions</h2>
+  <p>Collisions work by groups. Each entity or <a href="element.html">element</a> can belong to a <code>group</code>, a string naming its kind (<code>"slime"</code>, <code>"coin"</code>, <code>"spike"</code>…). An entity with <code>physic: true</code> lists in <code>collidesWith</code> the groups it collides with, and its <code>onCollision(entity, other)</code> is called on every update while it touches an object of these groups.</p>
+  <pre><code class="language-js">
+const player = Entity.create({ sprite, physic: true, collidesWith: ["coin", "slime"], onCollision: touch });
+const coin = Entity.create({ sprite: coinSprite, group: "coin" });
+
+function touch(player, other) {
+  if (other.group === "coin") { other.destroy(); player.coins++; }
+  if (other.group === "slime") player.hurt();
+}
+  </code></pre>
+  <ul>
+    <li>Touching means overlapping hit boxes, or one object stopping the other (see <a href="#blocking">Blocking</a>). The hit box is the hit box of the current <a href="animation.html">animation</a> or, for a sprite without animation, the sprite size, multiplied by the scale.</li>
+    <li>The objects are looked for in the scenes drawn by the cameras drawing the entity, in view or not. An object added during the game (a <a href="#cloning">clone</a>…) is found from the next frame: there is no list to keep up to date.</li>
+    <li>An object destroyed during the frame (a coin picked up) is not reported any more.</li>
+    <li>Both sides can react: a coin can have <code>collidesWith: ["player"]</code> and handle being picked up itself. Choose the side where the code reads best.</li>
+    <li>A <a href="element.html#collisions">GameElement</a> can also have its own <code>onCollision(entity, element)</code>, called for every entity with <code>physic: true</code> touching it.</li>
+    <li><code>scene.getGroup("coin")</code> returns all the objects of a group of a <a href="scene.html">scene</a>, to count them or act on all of them.</li>
+    <li>Many objects: a group of 32 objects or more is put in a spatial grid on each frame, so an entity only tests the objects near it instead of the whole group. Nothing to set up, and the result is the same (same collisions, in the same order). Hundreds of projectiles against thousands of enemies stay cheap.</li>
+  </ul>
+  <p>The former API, <code>addColisionWithEntity()</code>, <code>addColisionWithArrayOfEntities()</code>, <code>removeColisionWithEntity()</code> and <code>physics</code>, still works but is deprecated (a warning is logged once): it needs a list kept up to date by hand, which misses the objects created during the game.</p>
 
   <h2 id="blocking">Blocking</h2>
   <p>Walls, crates and water are given an <strong>elevation</strong>: <a href="element.html#elevation">GameElement</a> <code>elevation</code> (1 by default), and the <code>elevations</code> of a <a href="sprite.html#tiles">tileset</a> for the cells of a <a href="tileMap.html">TileMap</a> (0 by default: floor). An entity with <code>physic: true</code> and a <code>blockedAt</code> stops against everything whose elevation is greater than or equal to its <code>blockedAt</code>.</p>
@@ -89,7 +170,7 @@ player.plane = 1;   // on the bridge: the boat passes under
   <ul>
     <li>The blocking entities are those of the scenes drawn by the cameras of the entity (in view or not), and those drawn directly with <code>entity.draw(camera)</code>.</li>
     <li>An entity can stand on another one: <code>blocked</code> and <code>grounded</code> take it into account.</li>
-    <li>When an entity is stopped by another, they touch without overlapping: it still counts as a collision for <code>addColisionWithEntity</code>, on both sides.</li>
+    <li>When an entity is stopped by another, they touch without overlapping: it still counts as a collision (<code>collidesWith</code>), on both sides.</li>
     <li>An entity does not push the other one, and an entity standing on a moving one does not follow it.</li>
   </ul>
   <h3 id="planes">Planes</h3>
@@ -196,11 +277,12 @@ mainLoop();
     <tr><th>Method</th><th>Description</th></tr>
     <tr><td><code>Entity.create(options, assigns)</code></td><td>Static. Creates an entity, optionally with extra properties.</td></tr>
     <tr><td><code>draw(camera, zOrder = 0)</code></td><td>Queues the entity on a camera for the current frame.</td></tr>
-    <tr><td><code>update()</code></td><td>Applies velocity and checks collisions. Called automatically while <code>autoUpdate</code> is on.</td></tr>
-    <tr><td><code>addColisionWithEntity(entity, callback)</code></td><td>Registers a collision with one entity.</td></tr>
-    <tr><td><code>addColisionWithArrayOfEntities(entities, callback)</code></td><td>Registers the same callback for every entity of an array.</td></tr>
-    <tr><td><code>removeColisionWithEntity(entity)</code></td><td>Unregisters a collision.</td></tr>
+    <tr><td><code>update()</code></td><td>Calls <code>onUpdate</code>, applies velocity and checks collisions. Called automatically while <code>autoUpdate</code> is on.</td></tr>
+    <tr><td><code>addColisionWithEntity(entity, callback)</code></td><td>Deprecated, use the <a href="#collisions">groups</a>. Registers a collision with one entity.</td></tr>
+    <tr><td><code>addColisionWithArrayOfEntities(entities, callback)</code></td><td>Deprecated, use the <a href="#collisions">groups</a>. Registers the same callback for every entity of an array.</td></tr>
+    <tr><td><code>removeColisionWithEntity(entity)</code></td><td>Deprecated. Unregisters a collision.</td></tr>
     <tr><td><code>destroy()</code></td><td>Removes the entity from every scene it was added to. See also the scene <a href="scene.html#bounds">bounds</a>.</td></tr>
+    <tr><td><code>clone(options, assigns)</code></td><td>Returns a copy of the entity, added to no scene. See <a href="#cloning">Cloning</a>.</td></tr>
     <tr><td><code>assign(objects, { overwrite = false })</code></td><td>Copies the properties of the given objects onto the entity.</td></tr>
     <tr><td><code>jump(force)</code></td><td>Throws the entity against its gravity: <code>fallSpeed</code> becomes <code>-force</code>. See <a href="#gravity">Gravity</a>.</td></tr>
     <tr><td><code>restartAnimation()</code></td><td>Plays the current animation again from its first picture.</td></tr>
@@ -226,7 +308,9 @@ mainLoop();
     <tr><td><code>fallSpeed</code></td><td>Current speed along the gravity in pixels per frame: above 0 falling, below 0 jumping.</td></tr>
     <tr><td><code>grounded</code></td><td>Read-only. <code>true</code> when the entity stands on an obstacle on the gravity side.</td></tr>
     <tr><td><code>onLand</code></td><td>Landing callback <code>(entity, speed)</code>, or <code>null</code>.</td></tr>
-    <tr><td><code>physics</code></td><td>The list of registered collisions, as <code>{entity, onCollision}</code> objects.</td></tr>
+    <tr><td><code>onUpdate</code></td><td>Behaviour callback <code>(entity)</code>, or <code>null</code>. See <a href="#behaviour">Behaviour</a>.</td></tr>
+    <tr><td><code>group</code>, <code>collidesWith</code>, <code>onCollision</code></td><td>See <a href="#collisions">Collisions</a>. <code>collidesWith</code> returns a copy: assign a new array to change it.</td></tr>
+    <tr><td><code>physics</code></td><td>Deprecated. The list of collisions registered with <code>addColisionWithEntity()</code>, as <code>{entity, onCollision}</code> objects.</td></tr>
     <tr><td><code>flippedX</code>, <code>flippedY</code></td><td>Booleans: mirror the entity horizontally or vertically.</td></tr>
     <tr><td><code>angle</code></td><td>Read-only. Rotation in degrees, clockwise, always between 0 (included) and 360 (excluded). Change it with <code>rotate()</code>.</td></tr>
     <tr><td><code>origin</code></td><td>Rotation point <code>{x, y}</code> in pixels of the frame, or <code>null</code> for the center.</td></tr>
@@ -235,7 +319,66 @@ mainLoop();
     <tr><td><code>autoUpdate</code></td><td>Boolean (<code>true</code> by default): update the entity whenever it is drawn.</td></tr>
     <tr><td><code>acceleration</code></td><td><code>{x, y}</code>, see the creation options.</td></tr>
     <tr><td><code>name</code></td><td>Name of the entity (string or <code>null</code>).</td></tr>
+    <tr><td><code>script</code></td><td>Path of its script, or <code>null</code>.</td></tr>
+    <tr><td><code>template</code></td><td>Read-only. Name of the <a href="project.html#templates">template</a> it was made from, or <code>null</code>. Kept by <code>clone()</code>.</td></tr>
   </table>
+  <h2 id="cloning">Cloning</h2>
+  <p><code>entity.clone(options, assigns)</code> returns a copy of the entity to create objects during the game: enemies coming out of a pipe, bullets, coins dropped by an enemy. The copy is added to no scene: add it with <code>scene.add(copy)</code>. With an <a href="#behaviour"><code>onUpdate</code></a> behaviour, each copy then lives on its own and can <code>destroy()</code> itself.</p>
+  <pre><code class="language-js">
+const slime = scene.get("slime");                              // the model, placed in the level
+const copy = slime.clone({ position: { x: 300, y: 80 } });     // options of create() replace the copied values
+const boss = slime.clone({ scale: 2, name: "boss" }, [{ life: 10 }]);  // assigns replace the copied state
+scene.add(copy);
+  </code></pre>
+  <ul>
+    <li>Copied: the options of the entity (the sprite is shared, not copied), its name, its callbacks (<code>onUpdate</code>, <code>onLand</code>) and its state, the properties added with <code>assigns</code>.</li>
+    <li>The state is copied deeply: plain objects and arrays are new ones, so changing the copy never changes the original. Functions, entities, sprites and other objects of a class are kept as they are: <code>slime.target = player</code> still targets the same player.</li>
+    <li>The copy starts afresh: fall speed 0, nothing blocked, acceleration ramp from zero, current animation from its first picture.</li>
+    <li>The <code>group</code>, <code>collidesWith</code> and <code>onCollision</code> are copied: the copy collides like the original. The collisions registered with the deprecated <code>addColisionWithEntity</code> are not copied.</li>
+  </ul>
+  <div class="demo" data-title="Cloning entities" data-width="1000" data-height="400">
+<script type="text/plain">
+import { Camera, Sprite, Scene, Entity } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
+
+const canvas = document.querySelector("#gameCanvas");
+const cam = Camera.create({ canvas, dimensions: { width: 1000, height: 400 }, backgroundColor: "#1d2433" });
+const ballSprite = Sprite.create({ dimensions: { width: 24, height: 24 } });
+ballSprite.ctx.fillStyle = "#ffd166";
+ballSprite.ctx.beginPath();
+ballSprite.ctx.arc(12, 12, 12, 0, 2 * Math.PI);
+ballSprite.ctx.fill();
+
+// The behaviour of a ball: bounce on the floor, lose some energy each time, then fade and destroy itself
+function bounce(ball) {
+  ball.velocity = { x: ball.velocity.x, y: ball.velocity.y + 0.4 };
+  if (ball.position.y > 376 && ball.velocity.y > 0) {
+    ball.position.y = 376;
+    ball.velocity = { x: ball.velocity.x, y: -ball.velocity.y * 0.75 };
+    ball.bounces++;
+  }
+  if (ball.bounces >= 4) ball.opacity -= 0.02;
+  if (ball.opacity <= 0 || ball.position.x > 1000) ball.destroy();
+}
+
+// The model: never added to the scene, only cloned
+const model = Entity.create({ sprite: ballSprite, position: { x: 30, y: 80 }, velocity: { x: 3, y: 0 }, onUpdate: bounce }, [{ bounces: 0 }]);
+
+const scene = Scene.create();
+// Every half second, a copy with its own speed: each one lives on its own
+setInterval(() => {
+  scene.add(model.clone({ velocity: { x: 2 + Math.random() * 3, y: -Math.random() * 6 } }));
+}, 500);
+
+function mainLoop() {
+  cam.clear();
+  scene.draw(cam);
+  cam.flipBuffer();
+  requestAnimationFrame(mainLoop);
+}
+mainLoop();
+</script>
+  </div>
+
   <h2 id="animation">Animation</h2>
   <p>An entity whose sprite is a sprite sheet plays an animation chosen with the <code>currentAnimation</code> option, or later with <code>entity.currentAnimation = "name"</code>. Everything about sprite sheets is on the <a href="animation.html">Animation</a> page. The hit box used for collisions then comes from the current animation.</p>
 
@@ -325,27 +468,22 @@ coinSprite.ctx.fillStyle = "gold";
 coinSprite.ctx.arc(10, 10, 10, 0, 2 * Math.PI);
 coinSprite.ctx.fill();
 
-const player = Entity.create({ sprite: playerSprite, position: { x: 470, y: 540 }, physic: true });
-const coins = [];
-for (let i = 0; i < 12; i++) {
-  coins.push(Entity.create({ sprite: coinSprite, position: { x: 80 + i * 75, y: 50 + (i % 4) * 110 }, velocity: { x: 0, y: 1.5 } }));
-}
-
-const scene = Scene.create();
-scene.addArray(coins);
-scene.add(player);
-
 let score = 0;
-player.addColisionWithArrayOfEntities(coins, (coin) => {
-  scene.remove(coin);
-  player.removeColisionWithEntity(coin);
-  score++;
-});
+// The player collides with the objects of the group "coin"
+const player = Entity.create({ sprite: playerSprite, position: { x: 470, y: 540 }, physic: true, collidesWith: ["coin"],
+  onCollision: (player, coin) => { coin.destroy(); score++; } });
+
+// A coin falls, and falls again from the top when it leaves the screen
+const fall = (coin) => { if (coin.position.y > 600) coin.position.y = -20; };
+const scene = Scene.create();
+for (let i = 0; i < 12; i++) {
+  scene.add(Entity.create({ sprite: coinSprite, group: "coin", position: { x: 80 + i * 75, y: 50 + (i % 4) * 110 }, velocity: { x: 0, y: 1.5 }, onUpdate: fall }));
+}
+scene.add(player);
 
 cam.onUpdate = () => {
   const mouse = cam.cameraMousePosition;
   if (cam.isMouseOver) player.position.x = mouse.x - 30;
-  coins.forEach((coin) => { if (coin.position.y > 600) coin.position.y = -20; });   // fall again from the top
 };
 
 cam.postProcess = (camera) => {

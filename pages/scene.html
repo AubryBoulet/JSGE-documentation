@@ -51,6 +51,7 @@ function mainLoop() {
     <tr><td><code>remove(element)</code></td><td>Removes an element from the scene.</td></tr>
     <tr><td><code>zOrder(element, zOrder)</code></td><td>Changes the z-order of an element already in the scene and re-sorts the scene.</td></tr>
     <tr><td><code>get(name)</code></td><td>Returns the first object of the scene whose <code>name</code> matches, or <code>null</code>.</td></tr>
+    <tr><td><code>getGroup(group)</code></td><td>Returns every entity and element of the scene whose <code>group</code> matches (see <a href="entity.html#collisions">Collisions</a>), in drawing order: <code>scene.getGroup("coin").length</code> coins left.</td></tr>
     <tr><td><code>toJSON()</code></td><td>Returns <code>{ name, camera, script, bounds, objects }</code>, <code>camera</code> being the name of the camera: each object with its <code>type</code>, its <code>zOrder</code> and its own <code>toJSON()</code>. Texts are skipped. Used by <a href="project.html">Project</a>.</td></tr>
     <tr><td><code>draw(camera)</code></td><td>Queues the scene on a camera for the current frame. Call it every frame, between <code>clear()</code> and <code>flipBuffer()</code>. Without argument, the scene is drawn in its <code>camera</code> (an error is thrown if it has none). The same scene can be drawn on several cameras.</td></tr>
   </table>
@@ -77,7 +78,7 @@ const level = Scene.create({
     <li><code>onLeaveBounds</code> is called once per exit: an entity kept with <code>false</code> is reported again only after it came back inside and left again.</li>
     <li><a href="element.html">GameElements</a> are never removed: <code>onLeaveBounds</code> is only called for them, and the game decides (<code>element.destroy()</code>, move it back…).</li>
     <li>Other objects (tile maps, gadgets, particle emitters) are not checked.</li>
-    <li>A removed entity is freed from memory once the game keeps no reference to it: remove it from your own arrays, and from the collisions registered with <code>addColisionWithEntity</code>.</li>
+    <li>A removed entity is freed from memory once the game keeps no reference to it: remove it from your own arrays (and from the collisions registered with the deprecated <code>addColisionWithEntity</code>).</li>
   </ul>
 
   <h2>Try it</h2>
