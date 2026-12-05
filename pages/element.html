@@ -9,7 +9,7 @@
 <body>
 <main>
   <h1>GameElement</h1>
-  <p class="lead">A game element is a static piece of scenery: a sprite with a position and a scale. It is lighter than an <a href="entity.html">Entity</a>: it never moves by itself, but it can act as ground and react when an entity touches it.</p>
+  <p class="lead">A game element is a static piece of scenery: a sprite with a position and a scale. It is lighter than an <a href="entity.html">Entity</a>: it never moves by itself, but it can react when an entity touches it. For a whole level of tiles, use a <a href="tileMap.html">TileMap</a>.</p>
   <p>The class was called <code>Element</code> in earlier versions. It was renamed to avoid a clash with the browser’s own <code>Element</code> class.</p>
 
   <h2>Creating an element</h2>
@@ -26,9 +26,14 @@ scene.add(platform);
   <table>
     <tr><th>Option</th><th>Default</th><th>Description</th></tr>
     <tr><td><code>sprite</code></td><td>–</td><td>The <a href="sprite.html">Sprite</a> to draw. It cannot be animated (an error is thrown when it is drawn).</td></tr>
+    <tr><td><code>tile</code></td><td><code>null</code></td><td>Number of the tile to draw when the sprite is a <a href="sprite.html#tiles">tileset</a>. <code>null</code>: the whole sprite. See <a href="#tiles">Tiles</a>.</td></tr>
+    <tr><td><code>elevation</code></td><td><code>1</code></td><td>Height of the element: it stops the entities whose <code>blockedAt</code> is lower or equal. <code>0</code>: a decor nothing bumps into. See <a href="#elevation">Elevation</a>.</td></tr>
+    <tr><td><code>plane</code></td><td><code>null</code></td><td>The element only stops the entities of this <a href="entity.html#planes">plane</a>. <code>null</code>: every plane.</td></tr>
     <tr><td><code>position</code></td><td><code>{x:0, y:0}</code></td><td>Top-left corner of the element, in world coordinates.</td></tr>
     <tr><td><code>scale</code></td><td><code>1</code></td><td>Size multiplier of the sprite.</td></tr>
     <tr><td><code>flippedX</code>, <code>flippedY</code></td><td><code>false</code></td><td>Mirror the element horizontally or vertically.</td></tr>
+    <tr><td><code>visible</code></td><td><code>true</code></td><td>Draw the element. Hidden, it still stops the entities and calls <code>onCollision</code>: an invisible wall, a trigger zone.</td></tr>
+    <tr><td><code>opacity</code></td><td><code>1</code></td><td>Opacity from 0 (transparent) to 1, for example to make it blink.</td></tr>
     <tr><td><code>angle</code></td><td><code>0</code></td><td>Rotation in degrees, clockwise. See <a href="entity.html#rotation">Rotation</a>.</td></tr>
     <tr><td><code>origin</code></td><td><code>null</code></td><td>Point the sprite rotates around, <code>{x, y}</code> in pixels of the frame (before scaling). <code>null</code>: the center of the frame.</td></tr>
     <tr><td><code>onCollision</code></td><td><code>null</code></td><td>Function called when an entity touches the element. See <a href="#collisions">Collisions</a>.</td></tr>
@@ -37,8 +42,20 @@ scene.add(platform);
   <p>An element is drawn through a <a href="scene.html">Scene</a>: it has no <code>draw()</code> method of its own. It never moves or updates by itself: change <code>position</code> from your own code (for instance in <code>camera.onUpdate</code>) if you want it to move.</p>
   <p><code>GameElement.create(options, assigns)</code> accepts, like entities, an array of objects whose properties and methods are copied onto the element, and <code>element.assign(objects, { overwrite })</code> does the same later.</p>
 
+  <h2 id="tiles">Tiles</h2>
+  <p>With a sprite cut into tiles (see <a href="sprite.html#tiles">Tilesets</a>), the <code>tile</code> option chooses the tile drawn by the element. The element then has the size of the tile: its drawing, its hit box and its rotation center.</p>
+  <pre><code class="language-js">
+const ground = await Sprite.load({ src: "assets/ground.png", tiles: { width: 16, height: 16 } });
+for (let x = 0; x < 10; x++)
+  scene.add(GameElement.create({ sprite: ground, tile: 3, position: { x: x * 16, y: 200 } }));
+  </code></pre>
+  <p>Setting <code>tile</code> on an element whose sprite is not a tileset, or a number above the last tile, throws an error. To give the element a sprite that is not a tileset, set <code>tile</code> to <code>null</code> first.</p>
+
+  <h2 id="elevation">Elevation</h2>
+  <p><code>elevation</code> is the height of the element. An entity with <code>physic: true</code> cannot enter an element whose elevation is greater than or equal to its <code>blockedAt</code> (see <a href="entity.html#blocking">Blocking</a>): a crate of elevation 1 stops a player with <code>blockedAt: 1</code>, but an arrow with <code>blockedAt: 2</code> flies over it. With <code>elevation: 0</code>, the element is a decor nothing bumps into. A blocking element with an <code>onCollision</code> callback is triggered when an entity is stopped against it, a decor one when an entity walks over it (trigger zone, coin, finish line).</p>
+
   <h2 id="collisions">Collisions</h2>
-  <p>An element with an <code>onCollision</code> callback reacts to every entity that has <code>physic: true</code>, without registering anything on the entities. The callback is called as <code>onCollision(entity, element)</code> on every update of the entity while their hit boxes overlap. Handy for coins, spikes, finish lines or trigger zones.</p>
+  <p>An element with an <code>onCollision</code> callback reacts to every entity that has <code>physic: true</code>, without registering anything on the entities. The callback is called as <code>onCollision(entity, element)</code> on every update of the entity while their hit boxes overlap, or while the element stops the entity (see <a href="#elevation">Elevation</a>). Handy for coins, spikes, finish lines or trigger zones.</p>
   <pre><code class="language-js">
 const spikes = GameElement.create({
   sprite: spikesSprite,
@@ -49,7 +66,7 @@ scene.add(spikes);
   </code></pre>
   <ul>
     <li>The element must be in a scene, and visible by a camera that draws the entity during the current or the previous frame. Elements far outside the view cost nothing.</li>
-    <li>The hit box of the element is its sprite size multiplied by its scale. When the element is rotated, the hit box keeps that size and only follows the rotation around the <code>origin</code> (see <a href="entity.html#rotation">Rotation</a>). The hit box of the entity comes from its current animation, or from its sprite if it is not animated.</li>
+    <li>The hit box of the element is its sprite size (or its <a href="#tiles">tile</a> size) multiplied by its scale. When the element is rotated, the hit box keeps that size and only follows the rotation around the <code>origin</code> (see <a href="entity.html#rotation">Rotation</a>). The hit box of the entity comes from its current animation, or from its sprite if it is not animated.</li>
     <li>The callback runs on every update while they overlap, not only on the first contact: keep your own flag if you need a single event.</li>
     <li>Set <code>element.onCollision = null</code> to remove the callback.</li>
   </ul>
@@ -59,7 +76,7 @@ scene.add(spikes);
     <tr><th>Method</th><th>Description</th></tr>
     <tr><td><code>GameElement.create(options, assigns)</code></td><td>Static. Creates an element, optionally with extra properties.</td></tr>
     <tr><td><code>assign(objects, { overwrite = false })</code></td><td>Copies the properties of the given objects onto the element.</td></tr>
-    <tr><td><code>destroy()</code></td><td>Removes the element from every scene it was added to. It no longer acts as ground nor triggers <code>onCollision</code>.</td></tr>
+    <tr><td><code>destroy()</code></td><td>Removes the element from every scene it was added to. It no longer triggers <code>onCollision</code>.</td></tr>
     <tr><td><code>rotate(angle, { relative = true })</code></td><td>Turns the element by <code>angle</code> degrees (clockwise), or sets its angle with <code>{ relative: false }</code>. Works as for <a href="entity.html#rotation">entities</a>.</td></tr>
     <tr><td><code>toJSON()</code></td><td>Returns the options of <code>GameElement.create()</code> describing the element, the sprite given by its name and the properties added with <code>assign()</code> in <code>assigns</code>. Used by <a href="project.html">Project</a>.</td></tr>
   </table>
@@ -68,11 +85,15 @@ scene.add(spikes);
   <table>
     <tr><th>Name</th><th>Description</th></tr>
     <tr><td><code>sprite</code>, <code>position</code>, <code>scale</code></td><td>The sprite, the top-left position <code>{x, y}</code> and the size multiplier.</td></tr>
+    <tr><td><code>hitBox</code></td><td>Read-only <code>{left, right, top, bottom}</code> in world coordinates: the tile or the whole sprite, scaled and moved by the rotation.</td></tr>
+    <tr><td><code>visible</code>, <code>opacity</code></td><td>See the creation options.</td></tr>
+    <tr><td><code>tile</code></td><td>Number of the tile drawn, or <code>null</code> for the whole sprite. See <a href="#tiles">Tiles</a>.</td></tr>
+    <tr><td><code>elevation</code></td><td>Number. See <a href="#elevation">Elevation</a>.</td></tr>
+    <tr><td><code>plane</code></td><td>Integer or <code>null</code>: plane of the entities the element stops.</td></tr>
     <tr><td><code>flippedX</code>, <code>flippedY</code></td><td>Booleans: mirror the element horizontally or vertically.</td></tr>
     <tr><td><code>angle</code></td><td>Read-only. Rotation in degrees, clockwise, between 0 and 360. Change it with <code>rotate()</code>.</td></tr>
     <tr><td><code>origin</code></td><td>Rotation point <code>{x, y}</code> in pixels of the sprite, or <code>null</code> for the center.</td></tr>
     <tr><td><code>onCollision</code></td><td>See <a href="#collisions">Collisions</a>.</td></tr>
-    <tr><td><code>onGravityContact</code></td><td>Function called as <code>onGravityContact(element, entity)</code> on every frame an entity affected by <a href="entity.html#gravity">gravity</a> stands on the element. Elements in a scene act as ground for those entities.</td></tr>
     <tr><td><code>name</code></td><td>Name of the element (string or <code>null</code>).</td></tr>
   </table>
 

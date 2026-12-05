@@ -31,8 +31,8 @@ const hero = await Sprite.load({ src: "images/hero.png" });
   <h2>Static methods</h2>
   <table>
     <tr><th>Method</th><th>Description</th></tr>
-    <tr><td><code>Sprite.create({ dimensions, animate, animations, name })</code></td><td>Creates a sprite drawn by code, with its own canvas. <code>dimensions</code> (<code>{width, height}</code>) is required.</td></tr>
-    <tr><td><code>Sprite.load({ src, animate, animations, name })</code></td><td>Loads an image file. <code>src</code> is required. Returns a promise.</td></tr>
+    <tr><td><code>Sprite.create({ dimensions, animate, animations, tiles, name })</code></td><td>Creates a sprite drawn by code, with its own canvas. <code>dimensions</code> (<code>{width, height}</code>) is required.</td></tr>
+    <tr><td><code>Sprite.load({ src, animate, animations, tiles, name })</code></td><td>Loads an image file. <code>src</code> is required. Returns a promise.</td></tr>
   </table>
   <p>The <code>animate</code> option (<code>false</code> by default) turns the sprite into an animated sprite sheet. The <code>animations</code> option describes the sheet and its animations in one go, and implies <code>animate: true</code>. See the <a href="animation.html#option">Animation</a> page.</p>
   <pre><code class="language-js">
@@ -41,6 +41,26 @@ const bird = await Sprite.load({
   animations: { column: 4, list: [{ name: "flap", start: 0, end: 3, frameRate: 5 }] }
 });
   </code></pre>
+
+  <h2 id="tiles">Tilesets</h2>
+  <p>The <code>tiles</code> option cuts the image into tiles of the same size: a tileset. The tiles are drawn by a <a href="tileMap.html">TileMap</a> (a whole grid of tiles), or one by one by a <a href="element.html#tiles">GameElement</a> with its <code>tile</code> option. Tiles are numbered from 0, left to right, then top to bottom.</p>
+  <pre><code class="language-js">
+// 16 x 16 tiles, 1 pixel around the grid and 2 pixels between two tiles
+const ground = await Sprite.load({
+  src: "assets/ground.png",
+  tiles: { width: 16, height: 16, margin: 1, spacing: 2, elevations: { 4: 1, 9: 3 } }   // 4 crate, 9 wall
+});
+ground.tileCount;   // number of tiles in the image
+  </code></pre>
+  <table>
+    <tr><th>Key</th><th>Default</th><th>Description</th></tr>
+    <tr><td><code>width</code>, <code>height</code></td><td>–</td><td>Size of a tile in pixels (integers above 0).</td></tr>
+    <tr><td><code>margin</code></td><td><code>0</code></td><td>Pixels around the grid, on every side of the image.</td></tr>
+    <tr><td><code>spacing</code></td><td><code>0</code></td><td>Pixels between two tiles.</td></tr>
+    <tr><td><code>elevations</code></td><td><code>{}</code></td><td>Height of the tiles, <code>{ tileNumber: elevation }</code>: the tiles not listed are at 0 (floor). A cell of a <a href="tileMap.html">TileMap</a> stops the entities whose <code>blockedAt</code> is lower or equal to its elevation (see <a href="entity.html#blocking">Blocking</a>).</td></tr>
+  </table>
+  <p>A tileset cannot be animated: use an animated sprite and an <a href="entity.html">Entity</a> for animated objects. <code>sprite.tiles = null</code> removes the grid.</p>
+  <p>When a tile is drawn bigger than its image with smoothing on, the pixels next to it in the tileset can bleed on its edges. A <a href="tileMap.html#smoothing">TileMap</a> is drawn with sharp pixels by default for this reason. To draw smoothed tiles, leave some <code>spacing</code> between the tiles, filled with the edge pixels of each tile.</p>
 
   <h2>Properties</h2>
   <table>
@@ -53,8 +73,15 @@ const bird = await Sprite.load({
     <tr><td><code>src</code></td><td>Read-only. Path given to <code>Sprite.load()</code>, <code>null</code> for a sprite made with <code>Sprite.create()</code>.</td></tr>
     <tr><td><code>imageLoaded</code></td><td>Boolean, <code>true</code> once the image is ready.</td></tr>
     <tr><td><code>animate</code>, <code>animations</code></td><td>Whether the sprite is animated, and its <a href="animation.html">animation settings</a>.</td></tr>
+    <tr><td><code>tiles</code></td><td>The tileset grid <code>{width, height, margin, spacing}</code>, or <code>null</code>. See <a href="#tiles">Tilesets</a>.</td></tr>
+    <tr><td><code>tileColumns</code>, <code>tileRows</code>, <code>tileCount</code></td><td>Read-only. Number of tile columns, rows and tiles of the image (0 when the sprite is not a tileset).</td></tr>
   </table>
-  <p><code>sprite.toJSON()</code> returns the options of <code>Sprite.load()</code> describing the sprite (<code>name</code>, <code>src</code>, <code>animate</code>, <code>animations</code>). The drawing of a sprite made with <code>Sprite.create()</code> is not included: only its <code>dimensions</code>. See <a href="project.html">Project</a>.</p>
+  <table>
+    <tr><th>Method</th><th>Description</th></tr>
+    <tr><td><code>tileRect(index)</code></td><td>Part of the image of a tile: <code>{x, y, width, height}</code> in pixels.</td></tr>
+    <tr><td><code>tileElevation(index)</code></td><td>Elevation of a tile, 0 when it is not listed in <code>elevations</code>.</td></tr>
+  </table>
+  <p><code>sprite.toJSON()</code> returns the options of <code>Sprite.load()</code> describing the sprite (<code>name</code>, <code>src</code>, <code>animate</code>, <code>animations</code>, <code>tiles</code>). The drawing of a sprite made with <code>Sprite.create()</code> is not included: only its <code>dimensions</code>. See <a href="project.html">Project</a>.</p>
 
   <h2>Try it</h2>
   <p>Sprites drawn by code, displayed with different scales and a mirrored copy.</p>

@@ -27,11 +27,17 @@ const player = Entity.create({
     <tr><td><code>position</code></td><td><code>{x:0, y:0}</code></td><td>Top-left corner of the entity.</td></tr>
     <tr><td><code>scale</code></td><td><code>1</code></td><td>Size multiplier of the sprite.</td></tr>
     <tr><td><code>physic</code></td><td><code>false</code></td><td>When <code>true</code>, the entity checks the collisions you registered on it.</td></tr>
+    <tr><td><code>blockedAt</code></td><td><code>null</code></td><td>With <code>physic</code>, the entity cannot enter the elements and tile map cells whose elevation is at least <code>blockedAt</code> (a number above 0). <code>null</code>: never blocked. See <a href="#blocking">Blocking</a>.</td></tr>
+    <tr><td><code>elevation</code></td><td><code>null</code></td><td>Height of the entity for the other entities: it blocks those whose <code>blockedAt</code> is at most <code>elevation</code>, on the same <code>plane</code>. <code>null</code>: blocks no entity. See <a href="#blocking">Blocking</a>.</td></tr>
+    <tr><td><code>plane</code></td><td><code>0</code></td><td>Level of the game the entity is on (an integer): entities block each other only on the same plane. See <a href="#planes">Planes</a>.</td></tr>
+    <tr><td><code>gravity</code></td><td><code>null</code></td><td>Pull on one axis in pixels per frame², with <code>physic</code>: <code>{y: 0.5}</code> downward, <code>{y: -0.5}</code> upward, <code>{x: ±0.5}</code> sideways. See <a href="#gravity">Gravity</a>.</td></tr>
+    <tr><td><code>maxFallSpeed</code></td><td><code>null</code></td><td>Highest fall speed in pixels per frame. <code>null</code>: no limit.</td></tr>
+    <tr><td><code>onLand</code></td><td><code>null</code></td><td>Called once when the entity lands: <code>onLand(entity, speed)</code>, <code>speed</code> being the fall speed at the impact.</td></tr>
     <tr><td><code>velocity</code></td><td><code>{x:0, y:0}</code></td><td>Pixels added to the position on every frame the entity is updated.</td></tr>
-    <tr><td><code>gravity</code></td><td><code>0</code></td><td>Maximum falling speed in pixels per frame. <code>0</code> disables gravity. See <a href="#gravity">Gravity</a>.</td></tr>
-    <tr><td><code>gravityAcceleration</code></td><td><code>1</code></td><td>Speed gained by a falling entity on every frame, in pixels per frame.</td></tr>
     <tr><td><code>acceleration</code></td><td><code>{x:0, y:0}</code></td><td>When set, the entity does not move at full <code>velocity</code> at once: its speed grows by this amount on each frame until it reaches the velocity. <code>resetAcceleration()</code> starts it again from zero.</td></tr>
     <tr><td><code>flippedX</code>, <code>flippedY</code></td><td><code>false</code></td><td>Mirror the entity horizontally or vertically.</td></tr>
+    <tr><td><code>visible</code></td><td><code>true</code></td><td>Draw the entity. Hidden, it is still updated: it moves, blocks and collides.</td></tr>
+    <tr><td><code>opacity</code></td><td><code>1</code></td><td>Opacity from 0 (transparent) to 1, for example to make it blink.</td></tr>
     <tr><td><code>angle</code></td><td><code>0</code></td><td>Rotation in degrees, clockwise. See <a href="#rotation">Rotation</a>.</td></tr>
     <tr><td><code>origin</code></td><td><code>null</code></td><td>Point the sprite rotates around, <code>{x, y}</code> in pixels of the frame (before scaling). <code>null</code>: the center of the frame.</td></tr>
     <tr><td><code>currentAnimation</code></td><td>–</td><td>Name of the animation to play, for an animated sprite. See <a href="#animation">Animation</a>.</td></tr>
@@ -60,6 +66,131 @@ player.addColisionWithArrayOfEntities(coins, (coin) => {
   </code></pre>
   <p>For static targets (coins, spikes, finish lines…), you can instead put the callback on a <a href="element.html#collisions">GameElement</a> with its <code>onCollision</code> option: every entity with <code>physic: true</code> then triggers it, without registering anything on the entities.</p>
 
+  <h2 id="blocking">Blocking</h2>
+  <p>Walls, crates and water are given an <strong>elevation</strong>: <a href="element.html#elevation">GameElement</a> <code>elevation</code> (1 by default), and the <code>elevations</code> of a <a href="sprite.html#tiles">tileset</a> for the cells of a <a href="tileMap.html">TileMap</a> (0 by default: floor). An entity with <code>physic: true</code> and a <code>blockedAt</code> stops against everything whose elevation is greater than or equal to its <code>blockedAt</code>.</p>
+  <pre><code class="language-js">
+const terrain = await Sprite.load({ src: "assets/terrain.png", tiles: { width: 16, height: 16, elevations: { 4: 1, 9: 3 } } });  // 4 crate, 9 wall
+const player = Entity.create({ sprite: heroSprite, physic: true, blockedAt: 1 });  // stopped by crates and walls
+const arrow  = Entity.create({ sprite: arrowSprite, physic: true, blockedAt: 2 }); // flies over crates, stopped by walls
+  </code></pre>
+  <ul>
+    <li>The entity moves along X, then along Y: it slides along a wall instead of sticking to it. The whole way is checked, so a fast entity does not go through a thin wall.</li>
+    <li>The obstacles are the elements and maps of the scenes drawn by the cameras that draw the entity, in view or not. An entity already inside an obstacle can move out of it.</li>
+    <li><code>entity.blocked</code> tells which sides were stopped during the last update: <code>{left, right, top, bottom}</code>. <code>bottom</code> means the entity walked into a ground below it.</li>
+    <li>An element that stops the entity triggers its <code>onCollision</code> callback, even though their hit boxes only touch.</li>
+  </ul>
+  <h3 id="entity-blocking">Between entities</h3>
+  <p>An entity with an <code>elevation</code> blocks the other entities like a GameElement does, if they are on the same <code>plane</code>. Without <code>elevation</code> (the default), it blocks nobody. The plane is independent of the drawing order (<code>zOrder</code>): a player walking on a bridge (plane 1) is not blocked by a boat passing under it (plane 0). The game changes the plane when the player goes up on the bridge.</p>
+  <pre><code class="language-js">
+const guard = Entity.create({ sprite: guardSprite, physic: true, blockedAt: 1, elevation: 1 });   // stops the player, not the arrows
+const boat  = Entity.create({ sprite: boatSprite,  physic: true, blockedAt: 1, elevation: 1, plane: 0 });
+player.plane = 1;   // on the bridge: the boat passes under
+  </code></pre>
+  <ul>
+    <li>The blocking entities are those of the scenes drawn by the cameras of the entity (in view or not), and those drawn directly with <code>entity.draw(camera)</code>.</li>
+    <li>An entity can stand on another one: <code>blocked</code> and <code>grounded</code> take it into account.</li>
+    <li>When an entity is stopped by another, they touch without overlapping: it still counts as a collision for <code>addColisionWithEntity</code>, on both sides.</li>
+    <li>An entity does not push the other one, and an entity standing on a moving one does not follow it.</li>
+  </ul>
+  <h3 id="planes">Planes</h3>
+  <p>The <code>plane</code> of an entity also counts for the <a href="element.html">GameElements</a> and the <a href="tileMap.html">TileMap</a> layers that have a <code>plane</code>: they only stop the entities of their plane. Without <code>plane</code> (the default), they stop every plane. The game decides when the entity changes plane, for example with a marker: an element of elevation 0 placed at the entrance of the bridge, whose <code>onCollision</code> changes the plane (and the drawing order).</p>
+  <pre><code class="language-js">
+const map = TileMap.create({ tileset, columns: 40, rows: 30, layers: [
+  { name: "ground" },
+  { name: "water",  plane: 0 },   // stops the player walking on the banks, not on the bridge
+  { name: "bridge", plane: 1 }    // its railings only stop the player on the bridge
+]});
+const onBridge = GameElement.create({ sprite: markerSprite, elevation: 0, position: { x: 320, y: 200 },
+  onCollision: (entity) => { entity.plane = 1; scene.zOrder(entity, 5); }   // drawn over the bridge
+});
+const offBridge = GameElement.create({ sprite: markerSprite, elevation: 0, position: { x: 300, y: 200 },
+  onCollision: (entity) => { entity.plane = 0; scene.zOrder(entity, 1); }
+});
+  </code></pre>
+
+  <h2 id="gravity">Gravity</h2>
+  <p>With <code>physic: true</code>, <code>gravity</code> pulls the entity along one axis. On every update the gravity is added to <code>fallSpeed</code> (capped by <code>maxFallSpeed</code>), and the entity moves by <code>fallSpeed</code> toward the gravity, besides its <code>velocity</code>. The gravity has its own speed: setting <code>velocity</code> to walk does not cancel a fall. Remember that <strong>y grows downward</strong>: a usual gravity is <code>{y: 0.5}</code>.</p>
+  <pre><code class="language-js">
+const player = Entity.create({
+  sprite: heroSprite, physic: true, blockedAt: 1,
+  gravity: { y: 0.5 },          // pulls down by 0.5 px/frame each frame
+  maxFallSpeed: 10,             // falls at 10 px/frame at most
+  onLand: (entity, speed) => { if (speed > 9) entity.life--; }   // a hard landing hurts
+});
+
+if (keys.up &amp;&amp; player.grounded) player.jump(9);   // jump only from the ground
+  </code></pre>
+  <ul>
+    <li><code>jump(force)</code> sets <code>fallSpeed</code> to <code>-force</code>: the entity leaves against the gravity, slows down, then falls back.</li>
+    <li><code>grounded</code> is <code>true</code> when an obstacle (an element or a tile map cell the entity is <a href="#blocking">blocked</a> by) stopped the fall during the last update. With a gravity <code>{y: 0.5}</code> it goes with <code>blocked.bottom</code>, with <code>{x: -0.5}</code> with <code>blocked.left</code>.</li>
+    <li>The fall speed goes back to 0 when the entity lands, and when its head hits a ceiling during a jump.</li>
+    <li><code>onLand</code> is called once per landing, not at the first update of an entity created on the ground.</li>
+    <li>Without <code>blockedAt</code>, nothing stops the fall: useful for debris falling off the screen, removed by the scene <a href="scene.html#bounds">bounds</a>.</li>
+  </ul>
+  <div class="demo" data-title="Gravity and jump" data-width="1000" data-height="500">
+<script type="text/plain">
+import { Camera, Sprite, Scene, Entity, GameElement, TileMap } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
+
+const canvas = document.querySelector("#gameCanvas");
+const cam = Camera.create({ canvas, position: { x: 0, y: 0 }, dimensions: { width: 1000, height: 500 }, backgroundColor: "#1d3557" });
+
+// Tiles of 20 x 20: 0 empty, 1 ground (elevation 1)
+const tileset = Sprite.create({ dimensions: { width: 40, height: 20 }, tiles: { width: 20, height: 20, elevations: { 1: 1 } } });
+tileset.ctx.fillStyle = "#6a994e"; tileset.ctx.fillRect(20, 0, 20, 20);
+tileset.ctx.fillStyle = "#386641"; tileset.ctx.fillRect(20, 16, 20, 4);
+const map = TileMap.create({ tileset, columns: 50, rows: 25 });
+map.fill(1, { row: 0, rows: 1 });                         // ceiling
+map.fill(1, { row: 23, rows: 2 });                        // ground
+map.fill(1, { column: 0, columns: 1 }); map.fill(1, { column: 49, columns: 1 });   // walls
+map.fill(1, { column: 8, row: 18, columns: 8, rows: 1 });   // platforms
+map.fill(1, { column: 20, row: 14, columns: 8, rows: 1 });
+map.fill(1, { column: 33, row: 10, columns: 10, rows: 1 });
+
+const square = (width, height, color) => {
+  const s = Sprite.create({ dimensions: { width, height } });
+  s.ctx.fillStyle = color; s.ctx.fillRect(0, 0, width, height);
+  return s;
+};
+const crate = square(40, 40, "#bc6c25");
+const normal = square(20, 28, "#ffd166"), landed = square(20, 28, "#ef476f");
+
+let flash = 0;
+const player = Entity.create({
+  sprite: normal, position: { x: 60, y: 300 }, physic: true, blockedAt: 1,
+  gravity: { y: 0.6 }, maxFallSpeed: 12,
+  onLand: () => { flash = 8; }    // red for a few frames after each landing
+});
+
+const scene = Scene.create();
+scene.add(map);
+[[400, 420], [700, 420], [700, 380]].forEach(([x, y]) => scene.add(GameElement.create({ sprite: crate, position: { x, y } })));
+scene.add(player, 1);
+
+// Click the example, then: left / right to walk, up or space to jump, G to turn the gravity upside down
+const keys = {};
+addEventListener("keydown", (e) => {
+  keys[e.code] = true;
+  if (e.code === "KeyG") player.gravity = { y: -player.gravity.y };
+  e.preventDefault();
+});
+addEventListener("keyup", (e) => { keys[e.code] = false; });
+
+cam.onUpdate = () => {
+  player.velocity = { x: (keys.ArrowRight ? 4 : 0) - (keys.ArrowLeft ? 4 : 0), y: 0 };
+  if ((keys.ArrowUp || keys.Space) && player.grounded) player.jump(12);
+  player.sprite = flash-- > 0 ? landed : normal;
+};
+
+function mainLoop() {
+  cam.clear();
+  scene.draw(cam);
+  cam.flipBuffer();
+  requestAnimationFrame(mainLoop);
+}
+mainLoop();
+</script>
+  </div>
+
   <h2>Methods</h2>
   <table>
     <tr><th>Method</th><th>Description</th></tr>
@@ -69,7 +200,10 @@ player.addColisionWithArrayOfEntities(coins, (coin) => {
     <tr><td><code>addColisionWithEntity(entity, callback)</code></td><td>Registers a collision with one entity.</td></tr>
     <tr><td><code>addColisionWithArrayOfEntities(entities, callback)</code></td><td>Registers the same callback for every entity of an array.</td></tr>
     <tr><td><code>removeColisionWithEntity(entity)</code></td><td>Unregisters a collision.</td></tr>
+    <tr><td><code>destroy()</code></td><td>Removes the entity from every scene it was added to. See also the scene <a href="scene.html#bounds">bounds</a>.</td></tr>
     <tr><td><code>assign(objects, { overwrite = false })</code></td><td>Copies the properties of the given objects onto the entity.</td></tr>
+    <tr><td><code>jump(force)</code></td><td>Throws the entity against its gravity: <code>fallSpeed</code> becomes <code>-force</code>. See <a href="#gravity">Gravity</a>.</td></tr>
+    <tr><td><code>restartAnimation()</code></td><td>Plays the current animation again from its first picture.</td></tr>
     <tr><td><code>resetAcceleration()</code></td><td>Restarts the <code>acceleration</code> ramp from zero.</td></tr>
     <tr><td><code>rotate(angle, { relative = true })</code></td><td>Turns the entity by <code>angle</code> degrees (clockwise), or sets its angle with <code>{ relative: false }</code>. See <a href="#rotation">Rotation</a>.</td></tr>
     <tr><td><code>toJSON()</code></td><td>Returns the options of <code>Entity.create()</code> describing the entity, the sprite given by its name. Used by <a href="project.html">Project</a>.</td></tr>
@@ -78,16 +212,26 @@ player.addColisionWithArrayOfEntities(coins, (coin) => {
   <h2>Properties</h2>
   <table>
     <tr><th>Name</th><th>Description</th></tr>
-    <tr><td><code>sprite</code>, <code>position</code>, <code>scale</code></td><td>The sprite, the top-left position <code>{x, y}</code> and the size multiplier.</td></tr>
+    <tr><td><code>sprite</code>, <code>position</code>, <code>scale</code></td><td>The sprite, the top-left position <code>{x, y}</code> and the size multiplier. When the new sprite has an animation with the name of the current one (a recolored copy of the sheet…), it goes on from the same picture; otherwise set <code>currentAnimation</code> again.</td></tr>
+    <tr><td><code>hitBox</code></td><td>Read-only <code>{left, right, top, bottom}</code> in world coordinates: the hit box of the current animation (or the whole sprite), scaled and moved by the rotation. For example, the player lands on an enemy when <code>player.hitBox.bottom &lt;= enemy.hitBox.top</code>.</td></tr>
+    <tr><td><code>visible</code>, <code>opacity</code></td><td>See the creation options.</td></tr>
     <tr><td><code>velocity</code></td><td><code>{x, y}</code> in pixels per frame. You can edit its fields directly (<code>entity.velocity.x *= -1</code> to bounce).</td></tr>
     <tr><td><code>physic</code></td><td>Enables collision checks.</td></tr>
+    <tr><td><code>blockedAt</code></td><td>Lowest elevation that stops the entity, or <code>null</code>. See <a href="#blocking">Blocking</a>.</td></tr>
+    <tr><td><code>blocked</code></td><td>Read-only. Sides stopped by an obstacle during the last update: <code>{left, right, top, bottom}</code>.</td></tr>
+    <tr><td><code>elevation</code></td><td>Height for the other entities, or <code>null</code>. See <a href="#entity-blocking">Between entities</a>.</td></tr>
+    <tr><td><code>plane</code></td><td>Level of the game (integer): entities block each other only on the same plane, elements and layers with a plane only stop the entities of their plane. See <a href="#planes">Planes</a>.</td></tr>
+    <tr><td><code>gravity</code></td><td><code>{x}</code> or <code>{y}</code> in pixels per frame², or <code>null</code>. See <a href="#gravity">Gravity</a>.</td></tr>
+    <tr><td><code>maxFallSpeed</code></td><td>Highest fall speed in pixels per frame, or <code>null</code>.</td></tr>
+    <tr><td><code>fallSpeed</code></td><td>Current speed along the gravity in pixels per frame: above 0 falling, below 0 jumping.</td></tr>
+    <tr><td><code>grounded</code></td><td>Read-only. <code>true</code> when the entity stands on an obstacle on the gravity side.</td></tr>
+    <tr><td><code>onLand</code></td><td>Landing callback <code>(entity, speed)</code>, or <code>null</code>.</td></tr>
     <tr><td><code>physics</code></td><td>The list of registered collisions, as <code>{entity, onCollision}</code> objects.</td></tr>
     <tr><td><code>flippedX</code>, <code>flippedY</code></td><td>Booleans: mirror the entity horizontally or vertically.</td></tr>
     <tr><td><code>angle</code></td><td>Read-only. Rotation in degrees, clockwise, always between 0 (included) and 360 (excluded). Change it with <code>rotate()</code>.</td></tr>
     <tr><td><code>origin</code></td><td>Rotation point <code>{x, y}</code> in pixels of the frame, or <code>null</code> for the center.</td></tr>
-    <tr><td><code>currentAnimation</code></td><td>For animated sprites: write the name of an animation (a string). Reading returns the running animation state. It must be set before the first update. See <a href="animation.html">Animation</a>.</td></tr>
+    <tr><td><code>currentAnimation</code></td><td>For animated sprites: write the name of an animation (a string). Reading returns the running animation state. It must be set before the first update. Writing the name of the animation already playing does nothing, so it can be written on every frame: use <code>restartAnimation()</code> to play it again. See <a href="animation.html">Animation</a>.</td></tr>
     <tr><td><code>frameRate</code></td><td>Write-only. Number of game frames each picture of the current animation stays on screen.</td></tr>
-    <tr><td><code>gravity</code>, <code>gravityAcceleration</code></td><td>See <a href="#gravity">Gravity</a>.</td></tr>
     <tr><td><code>autoUpdate</code></td><td>Boolean (<code>true</code> by default): update the entity whenever it is drawn.</td></tr>
     <tr><td><code>acceleration</code></td><td><code>{x, y}</code>, see the creation options.</td></tr>
     <tr><td><code>name</code></td><td>Name of the entity (string or <code>null</code>).</td></tr>
@@ -108,7 +252,6 @@ const blade = Entity.create({ sprite: bladeSprite, origin: { x: 0, y: 4 } });
   <ul>
     <li><strong>Hit box.</strong> The hit box does not turn: it keeps its size and stays aligned with the axes. Its center follows the rotation around the <code>origin</code>. A hit box centered on the origin does not move, so a sprite spinning on itself keeps the same hit box. With an origin elsewhere (an arm, a door…), the hit box follows the drawing.</li>
     <li><strong>Flips.</strong> <code>flippedX</code> and <code>flippedY</code> mirror the sprite before the rotation. The <code>origin</code> is always given in the frame as loaded, it is not mirrored.</li>
-    <li><strong>Gravity</strong> ignores the rotation.</li>
   </ul>
   <div class="demo" data-title="rotate() and origin" data-width="800" data-height="400">
 <script type="text/plain">
@@ -152,74 +295,6 @@ cam.postProcess = (camera) => {
   camera.cameraCtx.font = "16px sans-serif";
   camera.cameraCtx.fillText("angle: " + spinner.angle.toFixed(0), 150, 140);
   camera.cameraCtx.fillText("angle: " + needle.angle.toFixed(0), 500, 140);
-};
-
-function mainLoop() {
-  cam.clear();
-  scene.draw(cam);
-  cam.flipBuffer();
-  requestAnimationFrame(mainLoop);
-}
-mainLoop();
-</script>
-  </div>
-
-  <h2 id="gravity">Gravity</h2>
-  <p><strong>Experimental.</strong> The gravity system is a first draft that will be reworked: expect changes in a future version.</p>
-  <p>With <code>gravity</code> above 0, an entity falls: its speed grows by <code>gravityAcceleration</code> pixels on every frame, up to <code>gravity</code>. It stops when the bottom of its hit box reaches the top of a <a href="element.html">GameElement</a> placed in a scene and overlapping it horizontally. Only the top of elements is solid, and gravity requires an animated sprite with a <code>currentAnimation</code>, since the hit box comes from the animation. On an entity without animation, gravity is ignored and a warning is logged once in the console.</p>
-  <p>While an entity stands on an element, that element’s <code>onGravityContact(element, entity)</code> function is called on every frame. To jump, assign a new upward velocity object: gravity gradually cancels it, then the entity falls back.</p>
-  <pre><code class="language-js">
-const player = Entity.create({ sprite: sheet, position: { x: 100, y: 0 }, gravity: 12, gravityAcceleration: 0.5 });
-player.currentAnimation = "idle";
-
-platform.onGravityContact = (platform, entity) => { grounded = true; };
-if (grounded) player.velocity = { x: 0, y: -20 };   // jump
-  </code></pre>
-  <div class="demo" data-title="Gravity and jumping" data-width="1000" data-height="600">
-<script type="text/plain">
-import { Camera, Sprite, Scene, Entity, GameElement } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
-
-const canvas = document.querySelector("#gameCanvas");
-const cam = Camera.create({ canvas, position: { x: 0, y: 0 }, dimensions: { width: 1000, height: 600 }, backgroundColor: "#1b263b" });
-
-// An animated sprite sheet drawn by code: 4 frames of 40x40, a "breathing" square
-const sheetCanvas = document.createElement("canvas");
-sheetCanvas.width = 160;
-sheetCanvas.height = 40;
-const g = sheetCanvas.getContext("2d");
-g.fillStyle = "#f4a261";
-[40, 36, 32, 36].forEach((height, i) => g.fillRect(i * 40 + 4, 40 - height, 32, height));
-
-const sheet = await Sprite.load({ src: sheetCanvas.toDataURL(), animate: true });
-sheet.animations.column = 4;
-sheet.animations.createAnimationFrames(0, 3, "idle", 10);
-
-const player = Entity.create({ sprite: sheet, position: { x: 330, y: 50 }, gravity: 12, gravityAcceleration: 0.5 });
-player.currentAnimation = "idle";
-
-// Platforms are elements
-const platformSprite = Sprite.create({ dimensions: { width: 260, height: 20 } });
-platformSprite.ctx.fillStyle = "#778da9";
-platformSprite.ctx.fillRect(0, 0, 260, 20);
-
-const scene = Scene.create();
-let grounded = false;
-[[100, 450], [420, 350], [740, 450]].forEach(([x, y]) => {
-  const platform = GameElement.create({ sprite: platformSprite, position: { x, y } });
-  platform.onGravityContact = () => { grounded = true; };   // called while the player stands on it
-  scene.add(platform);
-});
-scene.add(player);
-
-canvas.addEventListener("click", () => {
-  if (grounded) player.velocity = { x: 0, y: -20 };          // jump
-});
-
-cam.onUpdate = () => {
-  grounded = false;   // set again by onGravityContact during this frame if the player stands on a platform
-  const mouse = cam.cameraMousePosition;
-  if (cam.isMouseOver) player.position.x = mouse.x - 20;              // move with the mouse
-  if (player.position.y > 650) player.position.y = -50;       // fell off: respawn at the top
 };
 
 function mainLoop() {

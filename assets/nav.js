@@ -10,7 +10,7 @@
       ["Camera", "pages/camera.html"], ["Scene", "pages/scene.html"], ["Project", "pages/project.html"],
       ["Entity", "pages/entity.html"], ["Sprite", "pages/sprite.html"], ["Animation", "pages/animation.html"],
       ["Text", "pages/text.html"], ["Gadget", "pages/gadget.html"], ["Button", "pages/button.html"], ["TextArea", "pages/textArea.html"],
-      ["GameElement", "pages/element.html"], ["Transition", "pages/transition.html"],
+      ["GameElement", "pages/element.html"], ["TileMap", "pages/tileMap.html"], ["Transition", "pages/transition.html"],
       ["ParticleEmitter", "pages/particleEmitter.html"]]],
     ["Effects", [["Light engine", "pages/maskLightEngine.html"]]]
   ]; // A third value of 1 means the page is not written yet (greyed-out link). Remove it once the page is published.

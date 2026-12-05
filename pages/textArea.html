@@ -34,12 +34,13 @@ scene.add(dialog);           // or dialog.draw(camera) every frame
   <table>
     <tr><th>Option</th><th>Default</th><th>Description</th></tr>
     <tr><td><code>value</code></td><td><code>""</code></td><td>The text, with optional effect markup.</td></tr>
-    <tr><td><code>dimensions</code></td><td><code>{width:0, height:0}</code></td><td>Size of the text area. The text wraps to its width.</td></tr>
+    <tr><td><code>dimensions</code></td><td><code>{width:200, height:60}</code></td><td>Size of the text area. The text wraps to its width.</td></tr>
     <tr><td><code>position</code></td><td><code>{x:0, y:0}</code></td><td>In world coordinates (see <a href="camera.html#scrolling">scrolling</a>).</td></tr>
     <tr><td><code>letterByLetter</code></td><td><code>false</code></td><td><code>true</code>: the text appears one letter at a time. <code>false</code>: it appears all at once.</td></tr>
     <tr><td><code>framesPerLetter</code></td><td><code>1</code></td><td>With <code>letterByLetter</code>: number of frames between two letters. At 60 FPS, <code>3</code> shows 20 letters per second.</td></tr>
     <tr><td><code>backgroundColor</code></td><td><code>"transparent"</code></td><td>Background of the area.</td></tr>
     <tr><td><code>color</code></td><td><code>"#000"</code></td><td>Color of the text. Color effects of the markup take priority over it.</td></tr>
+    <tr><td><code>backgroundImage</code>, <code>backgroundSlice</code></td><td>none</td><td>A <a href="gadget.html">background image</a>, stretched or 9-sliced: a dialog box frame, for example.</td></tr>
     <tr><td><code>border</code>, <code>borderRadius</code>, <code>boxShadow</code></td><td>none</td><td>The <a href="gadget.html">Gadget style</a>, to draw a box around the text.</td></tr>
     <tr><td><code>padding</code></td><td><code>0</code></td><td>Space between the edges and the text, in pixels: a number, <code>[vertical, horizontal]</code> or <code>[top, right, bottom, left]</code>. The text wraps inside the remaining area. With a border, give at least its <code>lineWidth</code>.</td></tr>
     <tr><td><code>font</code>, <code>textAlign</code>, <code>textBaseline</code>, <code>textDirection</code></td><td>–</td><td>The text settings.</td></tr>

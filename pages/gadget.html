@@ -42,7 +42,15 @@ gadget.onClick = () => console.log("clicked");
     <tr><td><code>border</code></td><td>Object <code>{ lineWidth = 1, color, style = "solid" }</code>, or <code>null</code> for no border. Without a <code>color</code>, the current background color is used.</td></tr>
     <tr><td><code>borderRadius</code></td><td>An array of pixels: <code>[all]</code>, <code>[top, bottom]</code> or <code>[topLeft, topRight, bottomLeft, bottomRight]</code>.</td></tr>
     <tr><td><code>boxShadow</code></td><td>One shadow, as an object <code>{ offsetX, offsetY, color, blur, inset }</code> or an array <code>[offsetX, offsetY, color, blur, inset]</code>, or several shadows as an array of those. As in CSS, the first shadow is painted on top. An <code>inset</code> shadow is drawn inside the gadget, without blur.</td></tr>
+    <tr><td><code>backgroundImage</code></td><td>Path of an image drawn over the background color, or <code>null</code> (default) for none. It is stretched to the size of the gadget, cut by the rounded corners and drawn under the border. The gadget is redrawn once the image is loaded. Transparent pixels show the background color: use <code>"transparent"</code> to see only the image.</td></tr>
+    <tr><td><code>backgroundSlice</code></td><td>9-slice of the background image, in pixels of the image: a number for every side, <code>[vertical, horizontal]</code>, <code>[top, right, bottom, left]</code> or <code>{top, right, bottom, left}</code>. The corners keep their size, the edges and the center are stretched, so one image fits gadgets of any size. <code>null</code> (default) stretches the whole image.</td></tr>
   </table>
+  <pre><code class="language-js">
+gadget.backgroundColor = "transparent";
+gadget.backgroundImage = "assets/panel.png";   // a 48x48 panel with a 16-pixel frame
+gadget.backgroundSlice = 16;                   // the frame keeps its 16 pixels at any size
+  </code></pre>
+  <p>Pixel art: the image is drawn with the <code>smoothing</code> of the <a href="camera.html">camera</a>, so <code>smoothing: false</code> keeps its pixels sharp.</p>
   <p><code>padding</code> is the space between the edges of the gadget and its text, as in CSS: a number for every side, <code>[vertical, horizontal]</code> or <code>[top, right, bottom, left]</code>, in pixels (<code>0</code> by default). The text wraps inside the remaining area. Give at least the <code>lineWidth</code> of the border so the border does not cover the text. Reading <code>padding</code> returns <code>{top, right, bottom, left}</code>.</p>
   <p>Shadows make the drawn area larger than the gadget, but they are not part of its <code>dimensions</code> and do not react to the mouse.</p>
 
@@ -58,8 +66,9 @@ gadget.onClick = () => console.log("clicked");
 gadget.hoverStyle  = { backgroundColor: "#90e0ef", color: "white" };   // white text while hovered
 gadget.activeStyle = { boxShadow: [3, 3, "rgba(0, 0, 0, 0.5)"] };   // pressed: smaller shadow
 gadget.hoverStyle  = null;                                           // no hover style
+gadget.activeStyle = { backgroundImage: "assets/btn-pressed.png" };  // another image while pressed
   </code></pre>
-  <p>An override can contain <code>backgroundColor</code>, <code>color</code>, <code>border</code>, <code>borderRadius</code> and <code>boxShadow</code>, in the same formats as above. Only the listed properties are overridden. Assigning a new <code>hoverStyle</code> or <code>activeStyle</code> replaces the previous one, it does not merge with it. Changes made to the normal style while the mouse is over the gadget (in <code>onClick</code>, for example) are kept after the mouse leaves.</p>
+  <p>An override can contain <code>backgroundColor</code>, <code>color</code>, <code>border</code>, <code>borderRadius</code>, <code>boxShadow</code>, <code>backgroundImage</code> and <code>backgroundSlice</code>, in the same formats as above. Only the listed properties are overridden. Assigning a new <code>hoverStyle</code> or <code>activeStyle</code> replaces the previous one, it does not merge with it. Changes made to the normal style while the mouse is over the gadget (in <code>onClick</code>, for example) are kept after the mouse leaves.</p>
 
   <h2 id="text">Text</h2>
   <p>The text is a <a href="text.html">Text</a>, so it supports the same effect markup. Its color is the <code>color</code> style property (black by default), which <code>hoverStyle</code> and <code>activeStyle</code> can override.</p>

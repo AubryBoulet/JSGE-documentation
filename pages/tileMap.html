@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TileMap – JSGE Documentation</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+  <h1>TileMap</h1>
+  <p class="lead">A tile map is a grid of tiles taken from a <a href="sprite.html#tiles">tileset</a>, drawn as one object of a scene. A whole level of grass, paths and walls is a single object, and only the cells in view are drawn. A map can have several layers: a house over the grass, flowers over the ground…</p>
+
+  <h2>Creating a map</h2>
+  <pre><code class="language-js">
+import { Sprite, Scene, TileMap } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
+
+const terrain = await Sprite.load({ src: "assets/terrain.png", tiles: { width: 16, height: 16 } });
+
+const map = TileMap.create({
+  tileset: terrain,
+  columns: 100,
+  rows: 50,
+  scale: 2,
+  layers: [{ name: "ground" }, { name: "objects" }]
+});
+map.fill(0, { layer: "ground" });          // grass everywhere
+map.setTile(10, 4, 7, "objects");          // a rock on the grass
+scene.add(map);
+  </code></pre>
+  <table>
+    <tr><th>Option</th><th>Default</th><th>Description</th></tr>
+    <tr><td><code>tileset</code></td><td>–</td><td>A <a href="sprite.html#tiles">Sprite cut into tiles</a>. Its tile size is the size of a cell.</td></tr>
+    <tr><td><code>columns</code>, <code>rows</code></td><td>–</td><td>Size of the grid, in cells.</td></tr>
+    <tr><td><code>position</code></td><td><code>{x:0, y:0}</code></td><td>Top-left corner of the map, in world coordinates.</td></tr>
+    <tr><td><code>scale</code></td><td><code>1</code></td><td>Size multiplier of the tiles.</td></tr>
+    <tr><td><code>smoothing</code></td><td><code>false</code></td><td>Smooth the tiles drawn scaled. Only used when the <a href="camera.html">camera</a> <code>smoothing</code> is on too. See <a href="#smoothing">Smoothing</a>.</td></tr>
+    <tr><td><code>layers</code></td><td>one empty layer</td><td>The layers, from the bottom one: an array of layer options (see <a href="#layers">Layers</a>).</td></tr>
+    <tr><td><code>name</code></td><td><code>null</code></td><td>A name, used by <code>scene.get(name)</code>.</td></tr>
+  </table>
+  <p>Cells hold a tile number of the tileset (from 0, left to right then top to bottom), or <code>-1</code> for an empty cell. Like other objects, <code>TileMap.create(options, assigns)</code> accepts an array of objects whose properties are copied onto the map.</p>
+
+  <h2 id="layers">Layers</h2>
+  <p>The layers are drawn in their order, the first one at the bottom. An empty cell (<code>-1</code>) shows the layers below it. All the layers of a map are drawn at the <code>zOrder</code> of the map in its scene: to draw entities between two layers (a character walking behind a roof), use two maps with different <code>zOrder</code>.</p>
+  <table>
+    <tr><th>Layer option</th><th>Default</th><th>Description</th></tr>
+    <tr><td><code>name</code></td><td><code>null</code></td><td>Name of the layer, unique in the map.</td></tr>
+    <tr><td><code>tileset</code></td><td><code>null</code></td><td>A tileset of its own (houses, decorations…), with the same tile size as the tileset of the map. <code>null</code>: the tileset of the map.</td></tr>
+    <tr><td><code>visible</code></td><td><code>true</code></td><td>Draw the layer.</td></tr>
+    <tr><td><code>blocking</code></td><td><code>true</code></td><td>The tiles of the layer can stop entities (see <a href="#blocking">Blocking</a>). <code>false</code> for a layer nothing bumps into, such as roofs drawn over the player.</td></tr>
+    <tr><td><code>plane</code></td><td><code>null</code></td><td>The tiles of the layer only stop the entities of this <a href="entity.html#planes">plane</a> (a bridge layer on plane 1, the water under it on plane 0). <code>null</code>: every plane.</td></tr>
+    <tr><td><code>opacity</code></td><td><code>1</code></td><td>From 0 (transparent) to 1.</td></tr>
+    <tr><td><code>tiles</code></td><td>all empty</td><td>The tile numbers of the cells, row by row: <code>columns × rows</code> numbers.</td></tr>
+  </table>
+  <p><code>map.layer(nameOrIndex)</code> returns a layer, whose <code>name</code>, <code>tileset</code>, <code>visible</code>, <code>opacity</code>, <code>blocking</code> and <code>plane</code> can be changed. Its <code>tiles</code> getter returns a copy: change the cells with the methods of the map.</p>
+
+  <h2>Methods</h2>
+  <p>The <code>layer</code> argument is the index (0 for the bottom layer) or the name of a layer.</p>
+  <table>
+    <tr><th>Method</th><th>Description</th></tr>
+    <tr><td><code>TileMap.create(options, assigns)</code></td><td>Static. Creates a map.</td></tr>
+    <tr><td><code>getTile(column, row, layer = 0)</code></td><td>Tile number of a cell, <code>-1</code> when empty.</td></tr>
+    <tr><td><code>setTile(column, row, tile, layer = 0)</code></td><td>Changes the tile of a cell, <code>-1</code> to empty it.</td></tr>
+    <tr><td><code>fill(tile, { layer, column, row, columns, rows })</code></td><td>Puts a tile in a rectangle of cells, the whole layer by default.</td></tr>
+    <tr><td><code>cellAt(x, y)</code></td><td>Cell <code>{column, row}</code> under a point of the world, <code>null</code> outside the map.</td></tr>
+    <tr><td><code>cellRect(column, row)</code></td><td>Rectangle <code>{x, y, width, height}</code> of a cell in the world.</td></tr>
+    <tr><td><code>elevationAt(column, row, plane)</code></td><td>Elevation of a cell: the highest elevation of its tiles in the blocking layers, 0 for an empty cell. With <code>plane</code>, only the layers that stop the entities of this plane.</td></tr>
+    <tr><td><code>resize(columns, rows)</code></td><td>Changes the size of the grid. Cells keep their place from the top-left corner, new cells are empty.</td></tr>
+    <tr><td><code>addLayer(options, index)</code></td><td>Adds a layer (on top by default) and returns it.</td></tr>
+    <tr><td><code>layer(layer)</code></td><td>Returns a layer.</td></tr>
+    <tr><td><code>removeLayer(layer)</code></td><td>Removes a layer.</td></tr>
+    <tr><td><code>moveLayer(layer, index)</code></td><td>Moves a layer to another position.</td></tr>
+    <tr><td><code>toJSON()</code></td><td>Returns the options of <code>TileMap.create()</code> describing the map, the tilesets given by their name. Used by <a href="project.html">Project</a>.</td></tr>
+  </table>
+
+  <h2>Properties</h2>
+  <table>
+    <tr><th>Name</th><th>Description</th></tr>
+    <tr><td><code>tileset</code>, <code>position</code>, <code>scale</code>, <code>smoothing</code>, <code>name</code></td><td>As the options.</td></tr>
+    <tr><td><code>columns</code>, <code>rows</code></td><td>Read-only. Size of the grid (see <code>resize()</code>).</td></tr>
+    <tr><td><code>layers</code></td><td>Read-only. The layers, from the bottom one.</td></tr>
+    <tr><td><code>cellWidth</code>, <code>cellHeight</code></td><td>Read-only. Size of a cell in the world: the tile size multiplied by <code>scale</code>.</td></tr>
+    <tr><td><code>width</code>, <code>height</code></td><td>Read-only. Size of the whole map in the world.</td></tr>
+  </table>
+  <p>Tile edges are rounded to whole pixels, so there is no gap between two tiles, even with a scale like <code>1.5</code>.</p>
+
+  <h2 id="blocking">Blocking</h2>
+  <p>The <code>elevations</code> of the <a href="sprite.html#tiles">tileset</a> give a height to its tiles: the floor stays at 0, a crate can be at 1, a wall at 3. The elevation of a cell is the highest one of its tiles in the layers whose <code>blocking</code> is <code>true</code>. An entity with <code>physic: true</code> cannot enter a cell whose elevation is greater than or equal to its <code>blockedAt</code>: see <a href="entity.html#blocking">Blocking</a>. Since the elevations belong to the tileset, a grass tile is declared once and every grass cell of every map follows.</p>
+
+  <h2 id="smoothing">Smoothing</h2>
+  <p>When the browser smooths a tile drawn bigger than its image, the edge of the tile blends with the next tile of the tileset: thin lines appear between the tiles of the map. A map is therefore drawn with sharp pixels by default, whatever the camera does with the other objects. Set <code>smoothing: true</code> on the map for smoothed tiles (photos, painted tiles), and leave some <code>spacing</code> around the tiles of the tileset, filled with the edge pixels of each tile, to hide the lines. The camera <code>smoothing</code> option turns smoothing off for everything it draws, maps included.</p>
+
+  <h2>Try it</h2>
+  <p>A map of 60 × 30 cells with two layers, drawn by code. Move the mouse to the edges to scroll, click to plant or remove a flower.</p>
+  <div class="demo" data-title="TileMap with two layers" data-width="1000" data-height="500">
+<script type="text/plain">
+import { Camera, Sprite, Scene, TileMap } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
+
+const canvas = document.querySelector("#gameCanvas");
+const cam = Camera.create({ canvas, position: { x: 0, y: 0 }, dimensions: { width: 1000, height: 500 }, backgroundColor: "#000" });
+
+// A tileset drawn by code: 4 tiles of 16 x 16 (0 grass, 1 path, 2 water, 3 flower)
+const tileset = Sprite.create({ dimensions: { width: 64, height: 16 }, tiles: { width: 16, height: 16 } });
+const g = tileset.ctx;
+["#6a994e", "#dda15e", "#4895ef"].forEach((color, i) => { g.fillStyle = color; g.fillRect(i * 16, 0, 16, 16); });
+g.fillStyle = "#386641"; g.fillRect(2, 3, 2, 2); g.fillRect(10, 11, 2, 2);         // grass details
+g.fillStyle = "#ffffff"; g.fillRect(48 + 6, 4, 4, 4); g.fillRect(48 + 4, 6, 8, 4);  // flower petals
+g.fillStyle = "#ffb703"; g.fillRect(48 + 7, 7, 2, 2);                               // flower heart
+
+const map = TileMap.create({ tileset, columns: 60, rows: 30, scale: 2, layers: [{ name: "ground" }, { name: "flowers" }] });
+map.fill(0, { layer: "ground" });
+map.fill(1, { layer: "ground", row: 14, rows: 2 });                         // a path
+map.fill(2, { layer: "ground", column: 40, row: 3, columns: 8, rows: 6 });  // a pond
+for (let i = 0; i < 120; i++)
+  map.setTile(Math.floor(Math.random() * 60), Math.floor(Math.random() * 30), 3, "flowers");
+
+const scene = Scene.create();
+scene.add(map);
+
+canvas.addEventListener("click", () => {
+  const mouse = cam.cameraMousePosition;
+  const cell = map.cellAt(mouse.x + cam.scroll.x, mouse.y + cam.scroll.y);
+  if (cell) map.setTile(cell.column, cell.row, map.getTile(cell.column, cell.row, "flowers") === 3 ? -1 : 3, "flowers");
+});
+
+// Scroll when the mouse is near an edge, without leaving the map
+cam.onUpdate = () => {
+  if (!cam.isMouseOver) return;
+  const { x, y } = cam.cameraMousePosition, speed = 6;
+  const dx = x < 80 ? -speed : x > 920 ? speed : 0, dy = y < 80 ? -speed : y > 420 ? speed : 0;
+  cam.scrollX(Math.max(0, Math.min(map.width - 1000, cam.scroll.x + dx)), "absolute");
+  cam.scrollY(Math.max(0, Math.min(map.height - 500, cam.scroll.y + dy)), "absolute");
+};
+
+function mainLoop() {
+  cam.clear();
+  scene.draw(cam);
+  cam.flipBuffer();
+  requestAnimationFrame(mainLoop);
+}
+mainLoop();
+</script>
+  </div>
+  <h2>Try it: blocking</h2>
+  <p>The square follows the mouse. Water and rocks have an elevation of 1, the square a <code>blockedAt</code> of 1: it slides along them. It turns red while it is blocked.</p>
+  <div class="demo" data-title="Blocking with elevations" data-width="1000" data-height="500">
+<script type="text/plain">
+import { Camera, Sprite, Scene, Entity, TileMap } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
+
+const canvas = document.querySelector("#gameCanvas");
+const cam = Camera.create({ canvas, position: { x: 0, y: 0 }, dimensions: { width: 1000, height: 500 }, backgroundColor: "#000" });
+
+// Tiles of 16 x 16: 0 grass, 1 water, 2 rock. Water and rocks are at elevation 1
+const tileset = Sprite.create({ dimensions: { width: 48, height: 16 }, tiles: { width: 16, height: 16, elevations: { 1: 1, 2: 1 } } });
+const g = tileset.ctx;
+["#6a994e", "#4895ef", "#6a994e"].forEach((color, i) => { g.fillStyle = color; g.fillRect(i * 16, 0, 16, 16); });
+g.fillStyle = "#8d99ae"; g.fillRect(34, 3, 12, 11);   // rock on grass
+
+const map = TileMap.create({ tileset, columns: 31, rows: 15, scale: 2 });
+map.fill(0);
+map.fill(1, { column: 18, row: 3, columns: 7, rows: 6 });   // a pond
+[[5, 3], [6, 3], [7, 3], [7, 4], [7, 5], [12, 10], [13, 10], [14, 10], [14, 9], [25, 12]].forEach(([column, row]) => map.setTile(column, row, 2));
+
+// The player: a square with a red twin shown while it is blocked
+const square = (color) => { const s = Sprite.create({ dimensions: { width: 20, height: 20 } }); s.ctx.fillStyle = color; s.ctx.fillRect(0, 0, 20, 20); return s; };
+const free = square("#ffd166"), stopped = square("#ef476f");
+const player = Entity.create({ sprite: free, position: { x: 420, y: 60 }, physic: true, blockedAt: 1 });
+
+const scene = Scene.create();
+scene.add(map);
+scene.add(player, 1);
+
+cam.onUpdate = () => {
+  const blocked = player.blocked;
+  player.sprite = blocked.left || blocked.right || blocked.top || blocked.bottom ? stopped : free;
+  if (!cam.isMouseOver) { player.velocity = { x: 0, y: 0 }; return; }
+  // Toward the mouse, up to 3 pixels per frame on each axis
+  const mouse = cam.cameraMousePosition;
+  const dx = mouse.x - (player.position.x + 10), dy = mouse.y - (player.position.y + 10);
+  player.velocity = { x: Math.sign(dx) * Math.min(3, Math.abs(dx)), y: Math.sign(dy) * Math.min(3, Math.abs(dy)) };
+};
+
+function mainLoop() {
+  cam.clear();
+  scene.draw(cam);
+  cam.flipBuffer();
+  requestAnimationFrame(mainLoop);
+}
+mainLoop();
+</script>
+  </div>
+</main>
+<script src="../assets/nav.js"></script>
+<script src="../assets/highlight.js"></script>
+<script src="../assets/demo.js"></script>
+</body>
+</html>

@@ -86,14 +86,40 @@ const text = JSON.stringify(project, null, 2);   // calls project.toJSON()
   <ul>
     <li><strong>Sprites</strong> hold the options of <code>Sprite.load()</code>, with the <a href="animation.html#option"><code>animations</code></a> option for sprite sheets.</li>
     <li><strong>Cameras</strong> hold the options of <code>Camera.create()</code>. A child camera has <code>"parent": "cameraName"</code>.</li>
-    <li><strong>Scenes</strong> have a <code>name</code>, the name of the <code>camera</code> that draws them and the path of their <code>script</code> (kept for the visual editor, see <a href="scene.html#options">Scene options</a>). <code>startScene</code> names the scene the game starts with: the first scene when it is left out.</li>
-    <li><strong>Scene objects</strong> hold the options of their <code>create()</code>, plus <code>type</code> (<code>Entity</code>, <code>GameElement</code>, <code>Button</code>, <code>TextArea</code> or <code>ParticleEmitter</code>) and <code>zOrder</code>. <code>sprite</code> is a sprite name. <code>assigns</code> holds the properties added with <code>assign()</code> (JSON values only, functions are skipped).</li>
+    <li><strong>Scenes</strong> have a <code>name</code>, the name of the <code>camera</code> that draws them and the path of their <code>script</code> (kept for the visual editor, see <a href="scene.html#options">Scene options</a>), their <code>bounds</code>, and their <code>onEnter</code>, <code>onLeave</code>, <code>onUpdate</code> and <code>onLeaveBounds</code> callbacks. <code>startScene</code> names the scene the game starts with: the first scene when it is left out.</li>
+    <li><strong>Scene objects</strong> hold the options of their <code>create()</code>, plus <code>type</code> (<code>Entity</code>, <code>GameElement</code>, <code>Button</code>, <code>TextArea</code>, <code>ParticleEmitter</code> or <code>TileMap</code>) and <code>zOrder</code>. <code>sprite</code> is a sprite name. <code>assigns</code> holds the properties added with <code>assign()</code> (JSON values only, functions are skipped).</li>
   </ul>
   <p>The file can be written by hand: every option left out takes its default value. An error tells where the problem is, for example <code>Project.load: scenes[0].objects[3] ("player"): sprite "hero" not found</code>.</p>
 
+  <h2 id="screens">Changing screens</h2>
+  <p>Each screen of the game (main menu, level 1, level 2…) is a scene. <code>project.goTo(scene)</code> makes a scene the <code>currentScene</code>, and the game loop draws the current scene: the change shows on the next frame.</p>
+  <pre><code class="language-js">
+const project = await Project.load("./game.json", { canvas, handlers });
+project.goTo(project.startScene);       // calls the onEnter of the start scene
+
+function mainLoop() {
+  const scene = project.currentScene;
+  scene.camera.clear();
+  scene.draw();
+  scene.camera.flipBuffer();
+  requestAnimationFrame(mainLoop);
+}
+mainLoop();
+
+// Later, in a callback (button click, end of a level…)
+project.goTo("level1");                 // by name or with the Scene object
+project.goTo("level1", { reset: true }); // restart the level from the file
+  </code></pre>
+  <ul>
+    <li><code>goTo()</code> calls the <code>onLeave(scene, nextScene)</code> of the current scene, then the <code>onEnter(scene, previousScene)</code> of the new one (see <a href="scene.html#options">Scene options</a>). Going to the current scene again does nothing, unless <code>reset</code> is <code>true</code>. <code>onEnter</code> may itself call <code>goTo()</code> (a splash screen that goes straight to the menu, for example).</li>
+    <li>A scene keeps its state when the game leaves it: coming back to it shows its objects where they were.</li>
+    <li><code>reset: true</code> rebuilds the scene from the JSON it was loaded from, as at the start of the game. The scene is replaced by a new <code>Scene</code> object with new objects (<code>project.scene(name)</code> returns the new one, and it stays the start scene if it was): get your objects again after a reset, in <code>onEnter</code> for example. The objects of the old scene are removed from it. Only the scenes made by <code>Project.load()</code> can be reset.</li>
+    <li><code>currentScene</code> is <code>null</code> until the first <code>goTo()</code>.</li>
+  </ul>
+
   <h2 id="handlers">Callbacks</h2>
   <p>Functions cannot be stored in JSON. A callback is written as a name (<code>"onClick": "start"</code>) and the game gives the functions with the <code>handlers</code> option. A name missing from the handlers is ignored, with a warning. On export, a callback that is not in the handlers is not written, with a warning too.</p>
-  <p>The callbacks handled are <code>onUpdate</code>, <code>postProcess</code> and <code>onMouseMove</code> for cameras, <code>onCollision</code> for elements, and <code>onClick</code>, <code>onPress</code>, <code>onMouseEnter</code>, <code>onMouseLeave</code>, <code>onMouseOver</code> for buttons and text areas.</p>
+  <p>The callbacks handled are <code>onUpdate</code>, <code>postProcess</code> and <code>onMouseMove</code> for cameras, <code>onEnter</code>, <code>onLeave</code>, <code>onUpdate</code> and <code>onLeaveBounds</code> for scenes, <code>onCollision</code> for elements, <code>onLand</code> for entities, and <code>onClick</code>, <code>onPress</code>, <code>onMouseEnter</code>, <code>onMouseLeave</code>, <code>onMouseOver</code> for buttons and text areas.</p>
 
   <h2>Image paths</h2>
   <p>Image paths (sprite <code>src</code>, camera and button <code>backgroundImage</code>) are relative to the JSON file, like in CSS. A project in <code>levels/level1.json</code> with <code>"src": "../assets/hero.png"</code> loads <code>assets/hero.png</code>, wherever the page is. Full URLs and <code>data:</code> URLs are kept as they are.</p>
@@ -111,6 +137,8 @@ const text = JSON.stringify(project, null, 2);   // calls project.toJSON()
     <tr><td><code>sprite(name)</code>, <code>camera(name)</code>, <code>scene(name)</code></td><td>Return the object with this name, or <code>null</code>. For the objects of a scene, use <code>scene.get(name)</code>.</td></tr>
     <tr><td><code>sprites</code>, <code>cameras</code>, <code>scenes</code></td><td>Copies of the lists of the project.</td></tr>
     <tr><td><code>startScene</code></td><td>The scene the game starts with: the one named in the file, else the first scene (<code>null</code> without scenes).</td></tr>
+    <tr><td><code>goTo(scene, { reset })</code></td><td>Makes a scene (or the scene with this name) the current scene. Returns it. See <a href="#screens">Changing screens</a>.</td></tr>
+    <tr><td><code>currentScene</code></td><td>The current scene, set by <code>goTo()</code> (<code>null</code> before).</td></tr>
     <tr><td><code>handlers</code>, <code>baseUrl</code>, <code>defaults</code></td><td>Same as the options.</td></tr>
     <tr><td><code>Project.FORMAT</code>, <code>Project.VERSION</code></td><td>Static. <code>"jsge"</code> and the newest file version this engine reads (<code>1</code>).</td></tr>
   </table>

@@ -35,6 +35,7 @@ const cam = Camera.create({
     <tr><td><code>backgroundImageLoop</code></td><td><code>false</code></td><td>Repeat the image as a tiled pattern covering the whole camera.</td></tr>
     <tr><td><code>backgroundImageVelocity</code></td><td>–</td><td><code>{x, y}</code>: pixels the background image moves on each new frame.</td></tr>
     <tr><td><code>targetFPS</code></td><td><code>60</code></td><td>Frames per second the camera tries to stabilize on. A child camera always uses the value of its parent.</td></tr>
+    <tr><td><code>smoothing</code></td><td><code>true</code></td><td>Smooth the images drawn scaled or rotated. <code>false</code> keeps sharp pixels, for pixel art. A child camera takes the value of its parent unless given. A <a href="tileMap.html">TileMap</a> is only smoothed when its own <code>smoothing</code> is <code>true</code> too.</td></tr>
     <tr><td><code>onUpdate</code>, <code>postProcess</code>, <code>onMouseMove</code></td><td>–</td><td>Callbacks, see <a href="#properties">Properties and callbacks</a>. They can also be assigned later.</td></tr>
     <tr><td><code>name</code></td><td><code>null</code></td><td>A name for the camera.</td></tr>
   </table>
@@ -59,6 +60,7 @@ mainLoop();
     <tr><td><code>flipBuffer()</code></td><td>Renders the queued elements. Returns <code>true</code> if a frame was rendered.</td></tr>
     <tr><td><code>scrollX(value, mode = "relative")</code></td><td>Scrolls the view horizontally. <code>mode</code> is <code>"relative"</code> (add <code>value</code> to the current scroll) or <code>"absolute"</code> (set it). See <a href="#scrolling">Scrolling</a>.</td></tr>
     <tr><td><code>scrollY(value, mode = "relative")</code></td><td>Same, vertically.</td></tr>
+    <tr><td><code>follow(entity, options)</code></td><td>Scrolls the camera on every frame to keep an entity in view, <code>null</code> to stop. See <a href="#follow">Following an entity</a>.</td></tr>
     <tr><td><code>moveCamera(position, mode = "relative")</code></td><td>Moves the camera and its content on the canvas. <code>mode</code> is <code>"relative"</code> (add the offset) or <code>"absolute"</code>. It is not a scrolling solution: use <code>scrollX()</code> / <code>scrollY()</code>.</td></tr>
     <tr><td><code>drawCameraBorder(color)</code></td><td>Draws the outline of the camera directly on the canvas, handy to debug a camera layout. Call it after the <code>flipBuffer()</code> of the camera (of the parent camera for a child camera), otherwise the camera image covers it.</td></tr>
     <tr><td><code>initMaskLightEngine()</code></td><td>Enables lighting on this camera and returns the <a href="maskLightEngine.html">light engine</a>.</td></tr>
@@ -72,7 +74,8 @@ mainLoop();
     <tr><th>Name</th><th>Description</th></tr>
     <tr><td><code>position</code>, <code>dimensions</code></td><td>Position on the canvas and size of the camera. For a child camera, <code>position</code> is relative to its parent.</td></tr>
     <tr><td><code>canvasPosition</code></td><td>Read-only <code>{x, y}</code>: position of the camera on the canvas. Same as <code>position</code> for a main camera; for a child camera, the positions of its parents are added.</td></tr>
-    <tr><td><code>scroll</code></td><td>Read-only <code>{x, y}</code>: the current scrolling, changed with <code>scrollX()</code> / <code>scrollY()</code>.</td></tr>
+    <tr><td><code>scroll</code></td><td>Read-only <code>{x, y}</code>: the current scrolling, changed with <code>scrollX()</code> / <code>scrollY()</code> or <code>follow()</code>.</td></tr>
+    <tr><td><code>following</code></td><td>Read-only: <code>{entity, deadZone, lerp, bounds}</code> of the followed entity, or <code>null</code>.</td></tr>
     <tr><td><code>canvas</code>, <code>ctx</code></td><td>The target canvas and its 2D context.</td></tr>
     <tr><td><code>cameraCanvas</code>, <code>cameraCtx</code></td><td>The camera’s own offscreen canvas and context, where the frame is composed. Use <code>cameraCtx</code> for custom drawing.</td></tr>
     <tr><td><code>backgroundColor</code></td><td>Background color.</td></tr>
@@ -82,6 +85,7 @@ mainLoop();
     <tr><td><code>backgroundImagePosition</code></td><td><code>{x, y}</code>: offset of the background image in the camera. With <code>backgroundImageLoop</code>, it shifts the tiled pattern.</td></tr>
     <tr><td><code>backgroundImageVelocity</code></td><td><code>{x, y}</code>: pixels added to <code>backgroundImagePosition</code> on each new frame, to make the background move.</td></tr>
     <tr><td><code>targetFPS</code></td><td>The number of frames per second the camera tries to stabilize on.</td></tr>
+    <tr><td><code>smoothing</code></td><td>Boolean: smooth the images drawn scaled or rotated (see the option).</td></tr>
     <tr><td><code>toleranceDelta</code></td><td>Milliseconds of tolerance used to decide a new frame is due (2 by default), to absorb the imprecision of <code>requestAnimationFrame</code>.</td></tr>
     <tr><td><code>onUpdate</code></td><td>Function called on every new frame, just before drawing. The right place for game logic.</td></tr>
     <tr><td><code>postProcess</code></td><td>Function called with the camera after everything is drawn, before the frame reaches the canvas. Anything drawn on <code>cameraCtx</code> there ends up on top of the scene: HUD, filters…</td></tr>
@@ -99,7 +103,7 @@ mainLoop();
   <pre><code class="language-js">
 cam.scrollX(4);                     // move the view 4 pixels to the right
 cam.scrollY(0, "absolute");         // back to the top
-cam.scrollX(player.position.x - cam.dimensions.width / 2, "absolute");   // follow the player
+cam.scrollX(player.position.x - cam.dimensions.width / 2, "absolute");   // center the player (see follow() to do it every frame)
   </code></pre>
   <table>
     <tr><th>Affected by scrolling</th><th>Not affected</th></tr>
@@ -111,6 +115,28 @@ cam.scrollX(player.position.x - cam.dimensions.width / 2, "absolute");   // foll
     <li><strong>Background.</strong> The background does not follow the scrolling. For a parallax effect, move it yourself, for example <code>cam.backgroundImagePosition = { x: -cam.scroll.x * 0.3, y: 0 }</code> with <code>backgroundImageLoop = true</code>.</li>
     <li><strong>Mouse.</strong> <code>cameraMousePosition</code> stays in screen coordinates; <code>worldMousePosition</code> gives the world position under the mouse. Gadgets use the world position, so a scrolled button keeps reacting where it is drawn.</li>
     <li>Scroll values are rounded to the pixel when drawing, so sprites stay sharp.</li>
+  </ul>
+
+  <h2 id="follow">Following an entity</h2>
+  <p><code>cam.follow(entity, options)</code> scrolls the camera on every frame to keep an entity in view, before anything is drawn. <code>cam.follow(null)</code> stops it.</p>
+  <pre><code class="language-js">
+cam.follow(player, {
+  deadZone: { width: 200, height: 120 },   // the player moves freely in this centered box
+  lerp: 0.1,                               // 1: instant, smaller: smoother
+  bounds: level.bounds                     // never shows outside the level
+});
+  </code></pre>
+  <table>
+    <tr><th>Option</th><th>Default</th><th>Description</th></tr>
+    <tr><td><code>deadZone</code></td><td><code>{width: 0, height: 0}</code></td><td>Box centered in the camera. While the center of the entity (of its hit box) stays inside, the camera does not move. Outside, it moves just enough to bring it back to the edge of the box.</td></tr>
+    <tr><td><code>lerp</code></td><td><code>1</code></td><td>Part of the remaining distance covered on each frame, from 0 (excluded) to 1. <code>1</code>: the camera is always exactly where it should be. <code>0.1</code>: it catches up smoothly.</td></tr>
+    <tr><td><code>bounds</code></td><td><code>null</code></td><td><code>{x, y, width, height}</code>: the camera never shows anything outside, for example the <a href="scene.html#bounds">bounds</a> of the scene. If they are smaller than the camera, they are centered. A copy is kept: call <code>follow()</code> again after changing them.</td></tr>
+    <tr><td><code>snap</code></td><td><code>true</code></td><td>Jump to the entity on the first frame. <code>false</code>: move smoothly to it (with a <code>lerp</code> below 1), for example to pan from one character to another.</td></tr>
+  </table>
+  <ul>
+    <li><code>cam.following</code> returns <code>{entity, deadZone, lerp, bounds}</code>, or <code>null</code>.</li>
+    <li><code>scrollX()</code> / <code>scrollY()</code> still work, but the next frame follows the entity again.</li>
+    <li>In a <a href="project.html">Project</a>, the camera is exported with the name of the followed entity, which must have a <code>name</code>. After <code>project.goTo(scene, { reset: true })</code>, the camera follows the new copy of the entity.</li>
   </ul>
 
   <h2 id="child-cameras">Child cameras</h2>

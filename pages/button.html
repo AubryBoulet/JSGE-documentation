@@ -27,16 +27,27 @@ scene.add(button);         // or button.draw(camera) every frame
   <table>
     <tr><th>Option</th><th>Default</th><th>Description</th></tr>
     <tr><td><code>value</code></td><td><code>""</code></td><td>The text of the button, with optional <a href="text.html#markup">effect markup</a>.</td></tr>
-    <tr><td><code>dimensions</code></td><td><code>{width:0, height:0}</code></td><td>Size of the button.</td></tr>
+    <tr><td><code>dimensions</code></td><td><code>{width:120, height:40}</code></td><td>Size of the button.</td></tr>
     <tr><td><code>position</code></td><td><code>{x:0, y:0}</code></td><td>In world coordinates (see <a href="camera.html#scrolling">scrolling</a>).</td></tr>
     <tr><td><code>backgroundColor</code>, <code>color</code>, <code>border</code>, <code>borderRadius</code>, <code>boxShadow</code></td><td>see below</td><td>The <a href="gadget.html">Gadget style</a>. <code>color</code> is the text color.</td></tr>
+    <tr><td><code>backgroundImage</code>, <code>backgroundSlice</code></td><td>none</td><td>A <a href="gadget.html">background image</a>, stretched or 9-sliced. <code>hoverStyle</code> and <code>activeStyle</code> can change it.</td></tr>
     <tr><td><code>padding</code></td><td><code>0</code></td><td>Space between the edges and the text: a number, <code>[vertical, horizontal]</code> or <code>[top, right, bottom, left]</code>.</td></tr>
     <tr><td><code>hoverStyle</code>, <code>activeStyle</code></td><td>see below</td><td>The <a href="gadget.html">hover and pressed styles</a>.</td></tr>
     <tr><td><code>font</code>, <code>textAlign</code>, <code>textBaseline</code>, <code>textDirection</code></td><td>–</td><td>The text settings.</td></tr>
     <tr><td><code>onClick</code>, <code>onPress</code>, <code>onMouseEnter</code>, <code>onMouseLeave</code>, <code>onMouseOver</code></td><td>–</td><td>The <a href="gadget.html">mouse events</a>.</td></tr>
     <tr><td><code>name</code></td><td><code>null</code></td><td>A name, used by <code>scene.get(name)</code>.</td></tr>
   </table>
-  <p>Buttons currently have a color background only: a <code>backgroundImage</code> option is accepted and the image is loaded, but it is not drawn yet (a warning is logged).</p>
+  <p>A button with an image usually needs no border nor background color, and an image per state:</p>
+  <pre><code class="language-js">
+const play = Button.create({
+  value: "Play", position: { x: 100, y: 100 }, dimensions: { width: 160, height: 48 },
+  backgroundColor: "transparent", border: null,
+  backgroundImage: "assets/btn.png", backgroundSlice: 12,
+  hoverStyle: { backgroundImage: "assets/btn-hover.png" },
+  activeStyle: { backgroundImage: "assets/btn-pressed.png" },
+});
+  </code></pre>
+  <p>Once the image is loaded, <code>backgroundType</code> is <code>"image"</code> (<code>"color"</code> before) and <code>backgroundInfo</code> is <code>{ image, width, height }</code>.</p>
 
   <h2>Default look</h2>
   <table>
