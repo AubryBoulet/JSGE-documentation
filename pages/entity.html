@@ -612,7 +612,11 @@ function bounce(ball) {
     ball.velocity = { x: ball.velocity.x, y: -ball.velocity.y * 0.75 };
     ball.bounces++;
   }
-  if (ball.bounces >= 4) ball.opacity -= 0.02;
+  if (ball.bounces >= 4) {
+    if(ball.opacity >= 0.02){
+      ball.opacity -= 0.02;
+    }else {ball.opacity = 0}
+  }
   if (ball.opacity <= 0 || ball.position.x > 1000) ball.destroy();
 }
 
