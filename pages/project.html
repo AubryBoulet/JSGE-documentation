@@ -9,7 +9,7 @@
 <body>
 <main>
   <h1>Project</h1>
-  <p class="lead">A project gathers sprites, cameras and scenes so they can be saved to a JSON file and loaded back. Your game code then only holds the logic, and finds its objects by name.</p>
+  <p class="lead">A project gathers sprites, sounds, cameras and scenes so they can be saved to a JSON file and loaded back. Your game code then only holds the logic, and finds its objects by name.</p>
   <p>A project file describes the initial state of the objects: the options given to their <code>create()</code>. It is not a save game: the state of a running game (current animation frame, running particles…) is not stored.</p>
 
   <h2>Loading a project</h2>
@@ -49,6 +49,8 @@ const text = JSON.stringify(project, null, 2);   // calls project.toJSON()
   <table>
     <tr><th>Option</th><th>Default</th><th>Description</th></tr>
     <tr><td><code>sprites</code></td><td><code>[]</code></td><td>Sprites to export. The sprites used by the objects of the scenes are added automatically.</td></tr>
+    <tr><td><code>sounds</code></td><td><code>[]</code></td><td><a href="sound.html">Sounds</a> to export. The key <code>sounds</code> is written only when there are some.</td></tr>
+    <tr><td><code>inputs</code></td><td><code>{}</code></td><td><a href="input.html">Actions</a> and their keys: <code>{action: [keys]}</code>, bound by <code>Project.load</code>. The key <code>inputs</code> is written only when there are some.</td></tr>
     <tr><td><code>cameras</code></td><td><code>[]</code></td><td>Cameras to export. The parent of a child camera is added automatically.</td></tr>
     <tr><td><code>scenes</code></td><td><code>[]</code></td><td>Scenes to export, with their entities, elements, buttons, text areas and particle emitters. The camera of each scene is added automatically.</td></tr>
     <tr><td><code>startScene</code></td><td>the first scene</td><td>The scene the game starts with: one of the <code>scenes</code>.</td></tr>
@@ -70,6 +72,12 @@ const text = JSON.stringify(project, null, 2);   // calls project.toJSON()
     { "name": "bird", "src": "assets/bird.png",
       "animations": { "column": 4, "list": [{ "name": "flap", "start": 0, "end": 3, "frameRate": 5 }] } }
   ],
+  "sounds": [
+    { "name": "flap", "src": "assets/flap.mp3", "volume": 0.6 }
+  ],
+  "inputs": {
+    "flap": ["Space", "ArrowUp", "MouseLeft"]
+  },
   "cameras": [
     { "name": "main", "dimensions": { "width": 480, "height": 720 }, "backgroundColor": "#7ec8e3",
       "onUpdate": "update", "postProcess": "drawHud" }
@@ -88,7 +96,7 @@ const text = JSON.stringify(project, null, 2);   // calls project.toJSON()
     <li><strong>Sprites</strong> hold the options of <code>Sprite.load()</code>, with the <a href="animation.html#option"><code>animations</code></a> option for sprite sheets.</li>
     <li><strong>Cameras</strong> hold the options of <code>Camera.create()</code>. A child camera has <code>"parent": "cameraName"</code>.</li>
     <li><strong>Scenes</strong> have a <code>name</code>, the name of the <code>camera</code> that draws them and the path of their <code>script</code> (kept for the visual editor, see <a href="scene.html#options">Scene options</a>), their <code>bounds</code>, and their <code>onEnter</code>, <code>onLeave</code>, <code>onUpdate</code> and <code>onLeaveBounds</code> callbacks. <code>startScene</code> names the scene the game starts with: the first scene when it is left out.</li>
-    <li><strong>Scene objects</strong> hold the options of their <code>create()</code>, plus <code>type</code> (<code>Entity</code>, <code>GameElement</code>, <code>Button</code>, <code>TextArea</code>, <code>ParticleEmitter</code> or <code>TileMap</code>) and <code>zOrder</code>. <code>sprite</code> is a sprite name. <code>assigns</code> holds the properties added with <code>assign()</code> (JSON values only, functions are skipped). <code>script</code> is the path of the script holding the handlers of the object, kept for the visual editor like the scene script (the engine does not load it). An object made from a <a href="#templates">template</a> has <code>template</code> instead of <code>type</code>.</li>
+    <li><strong>Scene objects</strong> hold the options of their <code>create()</code>, plus <code>type</code> (<code>Entity</code>, <code>GameElement</code>, <code>Button</code>, <code>TextArea</code>, <code>ParticleEmitter</code>, <code>TileMap</code> or <code>Light</code>) and <code>zOrder</code>. <code>sprite</code> is a sprite name. <code>assigns</code> holds the properties added with <code>assign()</code> (JSON values only, functions are skipped). <code>script</code> is the path of the script holding the handlers of the object, kept for the visual editor like the scene script (the engine does not load it). An object made from a <a href="#templates">template</a> has <code>template</code> instead of <code>type</code>.</li>
     <li><strong>Templates</strong> describe kinds of objects used in several places. See <a href="#templates">Templates</a>.</li>
   </ul>
   <p>The file can be written by hand: every option left out takes its default value. An error tells where the problem is, for example <code>Project.load: scenes[0].objects[3] ("player"): sprite "hero" not found</code>.</p>
@@ -147,7 +155,7 @@ project.goTo("level1", { reset: true }); // restart the level from the file
   <p>The callbacks handled are <code>onUpdate</code>, <code>postProcess</code> and <code>onMouseMove</code> for cameras, <code>onEnter</code>, <code>onLeave</code>, <code>onUpdate</code> and <code>onLeaveBounds</code> for scenes, <code>onCollision</code> and <code>onUpdate</code> for elements, <code>onLand</code>, <code>onUpdate</code> and <code>onCollision</code> for entities, and <code>onClick</code>, <code>onPress</code>, <code>onMouseEnter</code>, <code>onMouseLeave</code>, <code>onMouseOver</code> for buttons and text areas.</p>
 
   <h2>Image paths</h2>
-  <p>Image paths (sprite <code>src</code>, camera and button <code>backgroundImage</code>) are relative to the JSON file, like in CSS. A project in <code>levels/level1.json</code> with <code>"src": "../assets/hero.png"</code> loads <code>assets/hero.png</code>, wherever the page is. Full URLs and <code>data:</code> URLs are kept as they are.</p>
+  <p>Image and sound paths (sprite and <a href="sound.html">sound</a> <code>src</code>, camera and button <code>backgroundImage</code>) are relative to the JSON file, like in CSS. A project in <code>levels/level1.json</code> with <code>"src": "../assets/hero.png"</code> loads <code>assets/hero.png</code>, wherever the page is. Full URLs and <code>data:</code> URLs are kept as they are.</p>
 
   <h2 id="defaults">Default values</h2>
   <p>To keep files short, <code>toJSON()</code> only writes the options whose value differs from the default: an entity with <code>scale: 1</code> has no <code>scale</code> in the file. An object option is written whole as soon as one of its values differs: <code>position</code> always has both <code>x</code> and <code>y</code>. With <code>Project.create({ …, defaults: true })</code>, every option is written.</p>
@@ -157,10 +165,11 @@ project.goTo("level1", { reset: true }); // restart the level from the file
   <table>
     <tr><th>Name</th><th>Description</th></tr>
     <tr><td><code>Project.create(options)</code></td><td>Static. Creates a project from existing objects, to export them.</td></tr>
-    <tr><td><code>Project.load(source, options)</code></td><td>Static, asynchronous. Loads a file (URL) or an object and creates its sprites, cameras and scenes. Returns a promise of the project.</td></tr>
+    <tr><td><code>Project.load(source, options)</code></td><td>Static, asynchronous. Loads a file (URL) or an object and creates its sprites, sounds, cameras and scenes, and binds its <a href="input.html">actions</a>. Returns a promise of the project.</td></tr>
     <tr><td><code>toJSON()</code></td><td>Returns the project as an object, ready for <code>JSON.stringify()</code>.</td></tr>
-    <tr><td><code>sprite(name)</code>, <code>camera(name)</code>, <code>scene(name)</code></td><td>Return the object with this name, or <code>null</code>. For the objects of a scene, use <code>scene.get(name)</code>.</td></tr>
-    <tr><td><code>sprites</code>, <code>cameras</code>, <code>scenes</code></td><td>Copies of the lists of the project.</td></tr>
+    <tr><td><code>sprite(name)</code>, <code>sound(name)</code>, <code>camera(name)</code>, <code>scene(name)</code></td><td>Return the object with this name, or <code>null</code>. For the objects of a scene, use <code>scene.get(name)</code>.</td></tr>
+    <tr><td><code>sprites</code>, <code>sounds</code>, <code>cameras</code>, <code>scenes</code></td><td>Copies of the lists of the project.</td></tr>
+    <tr><td><code>inputs</code></td><td>The actions of the project (a copy): <code>{action: [keys]}</code>, bound by <code>Project.load</code> (see <a href="input.html">Input</a>).</td></tr>
     <tr><td><code>startScene</code></td><td>The scene the game starts with: the one named in the file, else the first scene (<code>null</code> without scenes).</td></tr>
     <tr><td><code>goTo(scene, { reset })</code></td><td>Makes a scene (or the scene with this name) the current scene. Returns it. See <a href="#screens">Changing screens</a>.</td></tr>
     <tr><td><code>currentScene</code></td><td>The current scene, set by <code>goTo()</code> (<code>null</code> before).</td></tr>

@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sound – JSGE Documentation</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+  <h1>Sound</h1>
+  <p class="lead">Sound effects and music: a sound is loaded once, then played as many times as needed, several times at once if needed, with or without loop, paused and resumed.</p>
+
+  <h2>Usage</h2>
+  <pre><code class="language-js">
+const jump = await Sound.load({ src: "assets/jump.mp3", volume: 0.8 });
+const music = await Sound.load({ src: "assets/theme.ogg" });
+
+jump.play();                                           // once (loop: false by default)
+const track = music.play({ loop: true, volume: 0.5 });  // again and again
+coin.play({ onEnd: (sound, stopped) => console.log("over") });
+
+track.pause();      // keeps its position...
+track.resume();     // ...and goes on from there
+track.stop();       // stops this playback
+music.stop();       // stops every playback of this sound
+Sound.stopAll();    // stops every sound
+  </code></pre>
+  <p>The file (mp3, ogg, wav… what the browser reads) is downloaded and decoded when it is loaded: playing it then costs almost nothing and starts at once. A decoded sound takes memory: a few minutes of music take some tens of megabytes.</p>
+
+  <h2 id="playbacks">Playbacks</h2>
+  <p>Each call to <code>play()</code> is a playback of its own, returned by <code>play()</code>: three coins picked up quickly are three sounds heard together, none cuts the other one. Keep the playback to stop it or change its volume later (a music, an engine noise).</p>
+  <ul>
+    <li><code>onEnd(sound, stopped)</code> is called once the playback is over: at the end of the sound (<code>stopped</code> is <code>false</code>), or when <code>stop()</code> interrupts it (<code>stopped</code> is <code>true</code>). A loop only ends with <code>stop()</code>.</li>
+    <li>The sound is not tied to the frame rate of the game: it plays at its own speed.</li>
+  </ul>
+
+  <h2 id="pause">Pause</h2>
+  <p><code>playback.pause()</code> stops a playback and keeps its position (<code>playback.position</code>, in seconds), <code>resume()</code> goes on from there. The pause does not call <code>onEnd</code>; <code>stop()</code> works on a paused playback too.</p>
+  <pre><code class="language-js">
+// Pause menu: every sound stops, and goes on where it was
+function openMenu()  { Sound.pauseAll(); }
+function closeMenu() { Sound.resumeAll(); }
+  </code></pre>
+  <p><code>Sound.resumeAll()</code> only resumes what <code>Sound.pauseAll()</code> paused: a music the game had paused itself stays paused. <code>sound.pause()</code> / <code>sound.resume()</code> do the same for every playback of one sound.</p>
+
+  <h2 id="unlock">Before the first click: the browser keeps the page silent</h2>
+  <p>Browsers refuse to play any sound before the user interacted with the page (a click, a key, a touch): a game cannot make noise as soon as its page opens. JSGE unlocks the audio by itself at the first interaction. A sound played before it does not fail: its playback waits (<code>playback.waiting</code>) and starts at that moment.</p>
+  <ul>
+    <li>A loop starts from the beginning: the music of a title screen, started when the game loads, is heard from the start at the first key.</li>
+    <li>A sound without loop starts where it would be if it had played since <code>play()</code>, and ends without a sound when it would be over by then: the effects asked long before the click are not all heard at once.</li>
+    <li><code>Sound.unlocked</code> tells whether the page can already play sounds, for example to show "Click to start".</li>
+  </ul>
+
+  <h2 id="volume">Volumes</h2>
+  <p>Three volumes multiply each other, from 0 (silent), 1 being the sound as recorded (above 1: louder):</p>
+  <ul>
+    <li><code>playback.volume</code>: one playback (the <code>volume</code> option of <code>play()</code>);</li>
+    <li><code>sound.volume</code>: every playback of a sound (a sound recorded too loud);</li>
+    <li><code>Sound.volume</code>: every sound, for a volume setting of the game. <code>Sound.muted = true</code> makes the game silent (a "mute" button): the sounds go on, unheard, and are heard again when it is set back to <code>false</code>.</li>
+  </ul>
+
+  <h2 id="project">In a project</h2>
+  <p>A <a href="project.html">project file</a> lists its sounds beside its sprites, with a path relative to the file. <code>Project.load</code> loads them with the images, <code>project.sound(name)</code> gives one back.</p>
+  <pre><code class="language-js">
+// project.json
+"sounds": [
+  { "name": "jump", "src": "assets/jump.mp3", "volume": 0.8 },
+  { "name": "theme", "src": "assets/theme.ogg" }
+]
+
+// The game
+project.sound("jump").play();
+  </code></pre>
+
+  <h2>Sound.load(options)</h2>
+  <table>
+    <tr><th>Option</th><th>Default</th><th>Description</th></tr>
+    <tr><td><code>src</code></td><td>–</td><td>Path of the file. Required.</td></tr>
+    <tr><td><code>volume</code></td><td><code>1</code></td><td>Volume of the sound, from 0.</td></tr>
+    <tr><td><code>name</code></td><td><code>null</code></td><td>Name, used by <code>project.sound(name)</code>.</td></tr>
+  </table>
+  <p>Returns a promise, resolved with the sound once it is decoded. It is rejected when the file cannot be downloaded or read.</p>
+
+  <h2>Methods</h2>
+  <table>
+    <tr><th>Method</th><th>Description</th></tr>
+    <tr><td><code>Sound.load(options)</code></td><td>Static. Loads a sound, see above.</td></tr>
+    <tr><td><code>play({ loop, volume, onEnd })</code></td><td>Plays the sound and returns the playback. <code>loop</code>: <code>false</code> by default; <code>volume</code>: 1 by default; <code>onEnd(sound, stopped)</code>: called once it is over.</td></tr>
+    <tr><td><code>stop()</code></td><td>Stops every playback of the sound (their <code>onEnd</code> is called with <code>stopped</code> = <code>true</code>).</td></tr>
+    <tr><td><code>pause()</code>, <code>resume()</code></td><td>Pause or resume every playback of the sound.</td></tr>
+    <tr><td><code>Sound.stopAll()</code></td><td>Static. Stops every playback of every sound (a game over, a change of level).</td></tr>
+    <tr><td><code>Sound.pauseAll()</code>, <code>Sound.resumeAll()</code></td><td>Static. Pause every playback (a pause menu), then resume the ones <code>pauseAll()</code> paused.</td></tr>
+    <tr><td><code>toJSON()</code></td><td>Returns <code>{name, src, volume}</code>. Used by <a href="project.html">Project</a>.</td></tr>
+  </table>
+
+  <h2>Properties</h2>
+  <table>
+    <tr><th>Name</th><th>Description</th></tr>
+    <tr><td><code>volume</code></td><td>Volume of the sound, from 0.</td></tr>
+    <tr><td><code>name</code></td><td>Name of the sound (string or <code>null</code>).</td></tr>
+    <tr><td><code>src</code></td><td>Read-only. Path given to <code>Sound.load()</code>.</td></tr>
+    <tr><td><code>duration</code></td><td>Read-only. Length in seconds.</td></tr>
+    <tr><td><code>playing</code></td><td>Read-only. <code>true</code> while one of its playbacks is heard (not paused).</td></tr>
+    <tr><td><code>playbacks</code></td><td>Read-only. Its playbacks not over yet (a new array).</td></tr>
+    <tr><td><code>Sound.volume</code></td><td>Static. Volume of every sound, from 0 (1 by default).</td></tr>
+    <tr><td><code>Sound.muted</code></td><td>Static. <code>true</code>: every sound is silent (<code>false</code> by default).</td></tr>
+    <tr><td><code>Sound.unlocked</code></td><td>Static, read-only. <code>true</code> once the browser lets the page play sounds (see <a href="#unlock">above</a>).</td></tr>
+  </table>
+
+  <h2>Playback</h2>
+  <p>The object returned by <code>play()</code>.</p>
+  <table>
+    <tr><th>Name</th><th>Description</th></tr>
+    <tr><td><code>stop()</code></td><td>Stops the playback: its <code>onEnd</code> is called with <code>stopped</code> = <code>true</code>. Does nothing once it is over.</td></tr>
+    <tr><td><code>pause()</code>, <code>resume()</code></td><td>Pauses the playback, keeping its position, then goes on from there. A playback still waiting for the first click is paused at its beginning.</td></tr>
+    <tr><td><code>position</code></td><td>Read-only. Position in the sound, in seconds (kept while paused).</td></tr>
+    <tr><td><code>volume</code></td><td>Volume of this playback, from 0, can be changed while it plays.</td></tr>
+    <tr><td><code>sound</code>, <code>loop</code></td><td>Read-only. The sound played, and whether it loops.</td></tr>
+    <tr><td><code>playing</code></td><td>Read-only. <code>true</code> while it is heard.</td></tr>
+    <tr><td><code>waiting</code></td><td>Read-only. <code>true</code> while it waits for the first interaction of the user.</td></tr>
+    <tr><td><code>paused</code></td><td>Read-only. <code>true</code> while paused.</td></tr>
+    <tr><td><code>ended</code></td><td>Read-only. <code>true</code> once it is over.</td></tr>
+  </table>
+
+  <h2>Try it</h2>
+  <p>Click the example: each click plays a note at the mouse (click quickly: they are heard together), <kbd>M</kbd> starts or stops a music loop, <kbd>P</kbd> pauses or resumes every sound, <kbd>Space</kbd> mutes, the arrows change the volume of the game. The sounds are made by the code, without files.</p>
+  <div class="demo" data-title="Sounds" data-width="1000" data-height="400">
+<script type="text/plain">
+import { Camera, Scene, Sound } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
+
+const canvas = document.querySelector("#gameCanvas");
+const cam = Camera.create({ canvas, position: { x: 0, y: 0 }, dimensions: { width: 1000, height: 400 }, backgroundColor: "#22223b" });
+const scene = Scene.create();
+
+// A WAV file made by the code: notes of the given frequencies, one after the other
+function wav(notes, seconds) {
+  const rate = 22050, length = Math.round(seconds * rate), count = length * notes.length;
+  const view = new DataView(new ArrayBuffer(44 + count * 2));
+  const text = (at, value) => [...value].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
+  text(0, "RIFF"); view.setUint32(4, 36 + count * 2, true); text(8, "WAVE"); text(12, "fmt ");
+  view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true); view.setUint32(24, rate, true);
+  view.setUint32(28, rate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true); text(36, "data"); view.setUint32(40, count * 2, true);
+  notes.forEach((frequency, n) => {
+    for (let i = 0; i < length; i++) {
+      const fade = Math.min(1, (length - i) / (rate * 0.05));
+      view.setInt16(44 + (n * length + i) * 2, Math.sin(i / rate * frequency * 2 * Math.PI) * 9000 * fade, true);
+    }
+  });
+  return URL.createObjectURL(new Blob([view.buffer], { type: "audio/wav" }));
+}
+const SCALE = [262, 294, 330, 392, 440, 523, 587, 659, 784, 880];
+const notes = await Promise.all(SCALE.map((f) => Sound.load({ src: wav([f], 0.4), volume: 0.6 })));
+const music = await Sound.load({ src: wav([196, 247, 294, 247, 220, 262, 330, 262], 0.25), volume: 0.4 });
+
+let track = null, heard = 0, paused = false;
+// Each click: the note of the column of the mouse
+canvas.addEventListener("pointerdown", () => {
+  const mouse = cam.cameraMousePosition;
+  const note = notes[Math.min(SCALE.length - 1, Math.floor(mouse.x / 100))];
+  note.play({ onEnd: () => heard++ });
+});
+addEventListener("keydown", (e) => {
+  if (e.code === "KeyM") {
+    if (track) track.stop();
+    else track = music.play({ loop: true, onEnd: (sound, stopped) => { track = null; } });
+  }
+  if (e.code === "KeyP") { paused = !paused; if (paused) Sound.pauseAll(); else Sound.resumeAll(); }
+  if (e.code === "Space") Sound.muted = !Sound.muted;
+  if (e.code === "ArrowUp") Sound.volume = Math.min(2, Math.round((Sound.volume + 0.1) * 10) / 10);
+  if (e.code === "ArrowDown") Sound.volume = Math.max(0, Math.round((Sound.volume - 0.1) * 10) / 10);
+  e.preventDefault();
+});
+
+cam.postProcess = (camera) => {
+  const ctx = camera.cameraCtx;
+  SCALE.forEach((f, i) => {
+    ctx.fillStyle = notes[i].playing ? "#f2e9e4" : i % 2 ? "#4a4e69" : "#5c6085";
+    ctx.fillRect(i * 100, 120, 100, 280);
+  });
+  ctx.fillStyle = "white";
+  ctx.font = "20px sans-serif";
+  ctx.fillText(Sound.unlocked ? "Click a column to play a note" : "Click the example to unlock the sound", 20, 40);
+  ctx.fillText(`Music: ${track ? (track.waiting ? "waiting for a click" : track.paused ? "paused at " + track.position.toFixed(2) + " s" : "playing") : "off"} (M, P: pause)   Volume: ${Sound.volume.toFixed(1)} (arrows)   ${Sound.muted ? "MUTED" : ""} (space)   Notes over: ${heard}`, 20, 80);
+};
+
+function mainLoop() {
+  cam.clear();
+  scene.draw(cam);
+  cam.flipBuffer();
+  requestAnimationFrame(mainLoop);
+}
+mainLoop();
+</script>
+  </div>
+</main>
+<script src="../assets/nav.js"></script>
+<script src="../assets/highlight.js"></script>
+<script src="../assets/demo.js"></script>
+</body>
+</html>

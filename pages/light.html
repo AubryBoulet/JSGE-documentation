@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Light – JSGE Documentation</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+  <h1>Light</h1>
+  <p class="lead">Night and lights: the camera covers the scene with a dark mask, each light of the scene cuts a circle or a cone in it, with a tint, a gradient and a soft edge. Lights are objects of their scene: anchored to an entity, made from a template, given a behaviour.</p>
+  <p>This is a mask-based lighting, without shadow casting yet: a light shines through the walls. Lights casting shadows (raycasting) are planned, as an option of the same lights.</p>
+
+  <h2>Usage</h2>
+  <pre><code class="language-js">
+// The night: an option of the camera
+const cam = Camera.create({ canvas, dimensions: { width: 960, height: 540 }, light: { color: "rgba(0, 0, 10, 0.9)" } });
+
+// Lights: objects of the scene
+const lamp = Light.create({ position: { x: 400, y: 200 }, radius: 120, color: "rgba(255, 170, 60, 0.3)", softness: 0.6 });
+scene.add(lamp);
+
+// A torch held by the player: a cone following it, turned with it
+const torch = Light.create({ radius: 220, angleRange: 50, direction: 0, softness: 0.4 });
+torch.attachTo(player, { offset: { x: 30, y: 20 } });
+scene.add(torch);
+  </code></pre>
+
+  <h2 id="night">The night</h2>
+  <p>The <code>light</code> option of a <a href="camera.html">camera</a> makes the night: <code>{ color, zOrder }</code>.</p>
+  <ul>
+    <li><code>color</code>: the color of the night, with its transparency (<code>"rgba(0, 0, 0, 0.85)"</code> by default). An opaque color hides everything that is not lit, a transparent one lets the scene show a little.</li>
+    <li><code>zOrder</code>: the objects of the scenes with a higher zOrder are drawn over the night, still bright: a HUD, a lamp, eyes in the dark (999 by default).</li>
+    <li>The night covers the whole camera, and follows it when it scrolls. <code>camera.light = null</code> removes it: the lights are then not drawn.</li>
+    <li>Lights are given to the night of the camera that draws their scene, whatever their own zOrder.</li>
+  </ul>
+
+  <h2 id="lights">Lights</h2>
+  <ul>
+    <li><strong>Shape.</strong> A circle of <code>radius</code> pixels around its <code>position</code>, or a cone: <code>angleRange</code> is its opening in degrees (360 is a circle), <code>direction</code> the angle it points to (0: right, 90: down, 180: left).</li>
+    <li><strong>Edge.</strong> <code>softness</code> is the part of the radius over which the light fades out: 0 is a hard edge, 0.5 fades over the outer half, 1 fades from the center.</li>
+    <li><strong>Tint.</strong> <code>color</code> colors the lit area (give it some transparency), <code>gradient</code> colors it from the center (offset 0) to the edge (offset 1): <code>[[0, "rgba(255, 200, 100, 0.5)"], [1, "rgba(255, 200, 100, 0)"]]</code>.</li>
+    <li><strong>On / off.</strong> <code>visible = false</code> turns it off.</li>
+    <li><strong>Moving.</strong> Change <code>position</code> (or <code>x</code>, <code>y</code>), <code>radius</code>, <code>direction</code>… at any time: the light is drawn again on the next frame.</li>
+  </ul>
+
+  <h2 id="shadows">Shadows</h2>
+  <p>With <code>shadows: true</code>, the obstacles stop the light and cast shadows. They are found with the <a href="entity.html">elevation</a>, as for an entity: an object stops the light when its elevation reaches the <code>blockedAt</code> of the light (1 by default): GameElements, entities with an elevation, blocking cells of the tile maps, one-way objects too. Decor (elevation 0) lets it pass; a light with <code>blockedAt: 2</code> passes over the obstacles of elevation 1.</p>
+  <ul>
+    <li><strong>Lit faces.</strong> The light goes <code>penetration</code> pixels into the obstacles that stop it (4 by default), so the faces turned to it are lit; never further than the obstacle: a thin platform is lit, nothing comes out under it.</li>
+    <li><strong>Its own entity.</strong> A light attached to an entity passes in front of it, and of the entities attached with it.</li>
+    <li><strong>Cost.</strong> Rays are cast to the corners of the obstacles in the radius of the light. A shadow is computed again only when the light or an obstacle near it moves: fixed lamps cost almost nothing, a torch carried by the player is computed on each frame it moves. The edges are hard.</li>
+  </ul>
+<pre><code>const torch = Light.create({ radius: 200, angleRange: 60, softness: 0.4, shadows: true });
+torch.attachTo(hero, { offset: { x: 20, y: 10 } });</code></pre>
+
+  <h2 id="anchor">Following an entity</h2>
+  <p>Like an <a href="entity.html#anchoring">anchored entity</a>, a light attached to an entity (<code>attachTo(entity, options)</code>, or the <code>anchor</code> option) follows it at an <code>offset</code> of its position. A cone also turns with it: to the other side when the entity is flipped (<code>flip</code>), with its angle (<code>rotate</code>). <code>worldDirection</code> gives the direction the cone really points to. The light is destroyed with the entity, unless <code>destroyWithParent</code> is <code>false</code>.</p>
+
+  <h2 id="behaviour">Behaviour and state</h2>
+  <p>Like a <a href="element.html">GameElement</a>, a light can be given an <code>onUpdate(light)</code> called on each frame, and its own properties (assigns): a flickering fire, a lamp turned on by a switch.</p>
+  <pre><code class="language-js">
+const fire = Light.create({ position: { x: 300, y: 400 }, radius: 90, color: "rgba(255, 120, 0, 0.3)", softness: 0.7,
+  onUpdate: (light) => { light.radius = light.base + Math.random() * 6; } }, [{ base: 90 }]);
+  </code></pre>
+
+  <h2 id="project">In a project</h2>
+  <p>In a <a href="project.html">project file</a>, the night is in its camera and the lights are objects of the scenes, of type <code>Light</code>, with templates (a torch used many times) and anchors (the parent by its name):</p>
+  <pre><code class="language-js">
+"cameras": [{ "name": "main", "dimensions": { "width": 960, "height": 540 }, "light": { "color": "rgba(0, 0, 10, 0.9)" } }],
+"scenes": [{ "name": "cave", "camera": "main", "objects": [
+  { "type": "Entity", "name": "hero", "sprite": "hero" },
+  { "type": "Light", "name": "torch", "radius": 220, "angleRange": 50, "softness": 0.4, "anchor": { "to": "hero", "offset": { "x": 30, "y": 20 } } }
+] }]
+  </code></pre>
+
+  <h2>Light.create(options, assigns)</h2>
+  <table>
+    <tr><th>Option</th><th>Default</th><th>Description</th></tr>
+    <tr><td><code>position</code></td><td><code>{x: 0, y: 0}</code></td><td>Center of the light, in world coordinates.</td></tr>
+    <tr><td><code>radius</code></td><td><code>100</code></td><td>Radius in pixels.</td></tr>
+    <tr><td><code>color</code></td><td><code>null</code></td><td>Tint of the lit area, a CSS color with transparency.</td></tr>
+    <tr><td><code>gradient</code></td><td><code>null</code></td><td>Tint as a radial gradient: <code>[[offset, color]...]</code>, offsets from 0 (center) to 1 (edge), at least 2 stops. Replaces <code>color</code>.</td></tr>
+    <tr><td><code>angleRange</code></td><td><code>360</code></td><td>Opening in degrees: 360 a circle, less a cone.</td></tr>
+    <tr><td><code>direction</code></td><td><code>0</code></td><td>Direction of a cone in degrees: 0 right, 90 down, 180 left, 270 up.</td></tr>
+    <tr><td><code>softness</code></td><td><code>0</code></td><td>Part of the radius over which the light fades out, from 0 (hard edge) to 1.</td></tr>
+    <tr><td><code>shadows</code></td><td><code>false</code></td><td>The obstacles stop the light, see <a href="#shadows">Shadows</a>.</td></tr>
+    <tr><td><code>blockedAt</code></td><td><code>1</code></td><td>With shadows: elevation from which an object stops the light (&gt; 0).</td></tr>
+    <tr><td><code>penetration</code></td><td><code>4</code></td><td>With shadows: pixels the light goes into the obstacles (their lit faces), never further than them.</td></tr>
+    <tr><td><code>visible</code></td><td><code>true</code></td><td><code>false</code>: the light is off.</td></tr>
+    <tr><td><code>anchor</code></td><td><code>null</code></td><td>Follow an entity: <code>{to, offset, flip, rotate, destroyWithParent}</code>, see <a href="#anchor">above</a>.</td></tr>
+    <tr><td><code>onUpdate</code></td><td><code>null</code></td><td>Called on each frame of its scene: <code>onUpdate(light)</code>.</td></tr>
+    <tr><td><code>name</code></td><td><code>null</code></td><td>Name of the light (<code>scene.get(name)</code>).</td></tr>
+  </table>
+  <p><code>assigns</code>: an array of objects whose properties are added to the light (its state), like for a <a href="element.html">GameElement</a>.</p>
+
+  <h2>Methods</h2>
+  <table>
+    <tr><th>Method</th><th>Description</th></tr>
+    <tr><td><code>attachTo(entity, options)</code>, <code>detach()</code></td><td>Follow an entity (<code>offset</code>, <code>flip</code>, <code>rotate</code>, <code>destroyWithParent</code>), or stop following it.</td></tr>
+    <tr><td><code>clone(options, assigns)</code></td><td>A copy of the light (its options, anchor, callbacks and a copy of its state), added to no scene.</td></tr>
+    <tr><td><code>destroy()</code></td><td>Removes the light from its scenes.</td></tr>
+    <tr><td><code>assign(assigns)</code></td><td>Adds your own properties.</td></tr>
+    <tr><td><code>toJSON()</code></td><td>The options of <code>Light.create()</code>. Used by <a href="project.html">Project</a>.</td></tr>
+  </table>
+
+  <h2>Properties</h2>
+  <table>
+    <tr><th>Name</th><th>Description</th></tr>
+    <tr><td><code>position</code>, <code>x</code>, <code>y</code>, <code>radius</code>, <code>color</code>, <code>gradient</code>, <code>angleRange</code>, <code>direction</code>, <code>softness</code>, <code>shadows</code>, <code>blockedAt</code>, <code>penetration</code>, <code>visible</code>, <code>anchor</code>, <code>onUpdate</code>, <code>name</code></td><td>The options, readable and writable.</td></tr>
+    <tr><td><code>worldDirection</code></td><td>Read-only. The direction the cone points to, the flip and the angle of the entity it follows included.</td></tr>
+    <tr><td><code>template</code>, <code>script</code></td><td>The template it was made from, the script of its handlers (see <a href="project.html">Project</a>).</td></tr>
+  </table>
+  <p>The former way to make lights, <code>camera.initMaskLightEngine()</code> and <code>addLightEmitter()</code>, still works: see the <a href="maskLightEngine.html">Light engine</a> page.</p>
+
+  <h2>Try it</h2>
+  <p>A torch follows the mouse, a fire flickers, a lamp turns slowly. The yellow dots have a zOrder above the night: they stay bright.</p>
+  <div class="demo" data-title="Lights" data-width="1000" data-height="600">
+<script type="text/plain">
+import { Camera, Sprite, Scene, GameElement, Light } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
+
+const canvas = document.querySelector("#gameCanvas");
+const cam = Camera.create({ canvas, position: { x: 0, y: 0 }, dimensions: { width: 1000, height: 600 }, backgroundColor: "#2d6a4f",
+  light: { color: "rgba(0, 0, 15, 0.92)", zOrder: 10 } });
+const scene = Scene.create({ camera: cam });
+
+// Some scenery to light up: a grid of tiles
+const tile = Sprite.create({ dimensions: { width: 80, height: 80 } });
+tile.ctx.fillStyle = "#95d5b2";
+tile.ctx.fillRect(2, 2, 76, 76);
+for (let row = 0; row < 8; row++)
+  for (let col = 0; col < 13; col++)
+    scene.add(GameElement.create({ sprite: tile, position: { x: col * 80, y: row * 80 } }));
+
+// Bright dots, above the night (zOrder 20 > 10)
+const dotSprite = Sprite.create({ dimensions: { width: 12, height: 12 } });
+dotSprite.ctx.fillStyle = "#ffd166";
+dotSprite.ctx.arc(6, 6, 6, 0, 2 * Math.PI);
+dotSprite.ctx.fill();
+const dot = (x, y) => { const d = GameElement.create({ sprite: dotSprite, position: { x: x - 6, y: y - 6 } }); scene.add(d, 20); return d; };
+
+const torch = Light.create({ radius: 140, color: "rgba(255, 190, 120, 0.2)", softness: 0.6 });
+const fire = Light.create({ position: { x: 220, y: 440 }, radius: 110, softness: 0.8,
+  gradient: [[0, "rgba(255, 140, 0, 0.5)"], [1, "rgba(255, 60, 0, 0)"]],
+  onUpdate: (light) => { light.radius = light.base + Math.random() * 8; } }, [{ base: 110 }]);
+const lamp = Light.create({ position: { x: 760, y: 160 }, radius: 260, angleRange: 40, direction: 90, softness: 0.3,
+  color: "rgba(120, 180, 255, 0.2)", onUpdate: (light) => { light.direction += 0.6; } });
+scene.add(torch); scene.add(fire); scene.add(lamp);
+const torchDot = dot(500, 300); dot(220, 440); dot(760, 160);
+
+cam.onUpdate = () => {
+  if (!cam.isMouseOver) return;
+  const mouse = cam.worldMousePosition;
+  torch.position = mouse;
+  torchDot.position = { x: mouse.x - 6, y: mouse.y - 6 };
+};
+
+function mainLoop() {
+  cam.clear();
+  scene.draw();
+  cam.flipBuffer();
+  requestAnimationFrame(mainLoop);
+}
+mainLoop();
+</script>
+  </div>
+</main>
+<script src="../assets/nav.js"></script>
+<script src="../assets/highlight.js"></script>
+<script src="../assets/demo.js"></script>
+</body>
+</html>

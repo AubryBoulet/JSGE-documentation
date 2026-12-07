@@ -28,6 +28,7 @@ scene.add(platform);
     <tr><td><code>sprite</code></td><td>–</td><td>The <a href="sprite.html">Sprite</a> to draw. It cannot be animated: an element is a fixed decor, an error is thrown when an animated sprite is given (use an <a href="entity.html">Entity</a> for an animated sprite).</td></tr>
     <tr><td><code>tile</code></td><td><code>null</code></td><td>Number of the tile to draw when the sprite is a <a href="sprite.html#tiles">tileset</a>. <code>null</code>: the whole sprite. See <a href="#tiles">Tiles</a>.</td></tr>
     <tr><td><code>elevation</code></td><td><code>1</code></td><td>Height of the element: it stops the entities whose <code>blockedAt</code> is lower or equal. <code>0</code>: a decor nothing bumps into. See <a href="#elevation">Elevation</a>.</td></tr>
+    <tr><td><code>oneWay</code></td><td><code>null</code></td><td>The element only stops the entities coming from this side: <code>"top"</code> (a platform they jump through from below and land on), <code>"bottom"</code>, <code>"left"</code> or <code>"right"</code>. <code>null</code>: every side. See <a href="entity.html#one-way">One-way platforms</a>.</td></tr>
     <tr><td><code>plane</code></td><td><code>null</code></td><td>The element only stops the entities of this <a href="entity.html#planes">plane</a>. <code>null</code>: every plane.</td></tr>
     <tr><td><code>position</code></td><td><code>{x:0, y:0}</code></td><td>Top-left corner of the element, in world coordinates.</td></tr>
     <tr><td><code>scale</code></td><td><code>1</code></td><td>Size multiplier of the sprite.</td></tr>
@@ -96,6 +97,7 @@ scene.add(spikes);
     <tr><td><code>visible</code>, <code>opacity</code></td><td>See the creation options.</td></tr>
     <tr><td><code>tile</code></td><td>Number of the tile drawn, or <code>null</code> for the whole sprite. See <a href="#tiles">Tiles</a>.</td></tr>
     <tr><td><code>elevation</code></td><td>Number. See <a href="#elevation">Elevation</a>.</td></tr>
+    <tr><td><code>oneWay</code></td><td>Side the element blocks from, or <code>null</code>. See <a href="entity.html#one-way">One-way platforms</a>.</td></tr>
     <tr><td><code>plane</code></td><td>Integer or <code>null</code>: plane of the entities the element stops.</td></tr>
     <tr><td><code>flippedX</code>, <code>flippedY</code></td><td>Booleans: mirror the element horizontally or vertically.</td></tr>
     <tr><td><code>angle</code></td><td>Read-only. Rotation in degrees, clockwise, between 0 and 360. Change it with <code>rotate()</code>.</td></tr>

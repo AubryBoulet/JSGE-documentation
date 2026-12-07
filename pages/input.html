@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Input – JSGE Documentation</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+  <h1>Input</h1>
+  <p class="lead">Keyboard, mouse buttons, touches, wheel, gamepads, touch controls and gestures, read once per game frame: is a key held, was it just pressed, was it just released. Actions give a name to several keys.</p>
+
+  <h2>Usage</h2>
+  <pre><code class="language-js">
+import { Input } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
+
+// In an onUpdate (once per frame)
+if (Input.isDown("ArrowLeft", "KeyA")) player.position.x -= 3;  // held (one of the keys is enough)
+if (Input.wasPressed("Space")) player.jump(12);                 // pressed during this frame: once per press
+if (Input.wasReleased("Space")) cutJump();                      // released during this frame
+if (Input.wasPressed("MouseLeft")) shoot(cam.worldMousePosition);
+  </code></pre>
+  <p>Nothing to set up: <code>Input</code> is a static class, it listens to the page by itself. There is no event to handle and no key to forget: the game asks, in its <code>onUpdate</code>, what it needs.</p>
+
+  <h2 id="frames">One frame at a time</h2>
+  <p>The keys pressed and released between two frames become, at the start of the next frame, the ones of this frame:</p>
+  <ul>
+    <li><code>wasPressed()</code> is <code>true</code> during one frame only, even when the key is held longer: a jump starts once per press. The auto-repeat of a held key is not a new press.</li>
+    <li>A press shorter than a frame is not missed: <code>wasPressed()</code> and <code>wasReleased()</code> are both <code>true</code> during the next frame, <code>isDown()</code> is already <code>false</code>.</li>
+    <li><code>isDown()</code> is the state of the key right now.</li>
+    <li>The frames are the ones of the first camera that draws (its <code>flipBuffer()</code>). With several cameras, another one takes its place when it stops drawing for a second.</li>
+    <li>When the window loses the focus (another window, another tab), every key is released: the key up would never come, the player would run forever. A gamepad button still held when the focus comes back is not pressed again until it is released.</li>
+  </ul>
+
+  <h2 id="keys">Keys and buttons</h2>
+  <ul>
+    <li>Keys are named by their <a href="https://developer.mozilla.org/en-US/docs/Web/API/UI_Events/Keyboard_event_code_values">code</a>: <code>"KeyA"</code> … <code>"KeyZ"</code>, <code>"Digit0"</code> … <code>"Digit9"</code>, <code>"Space"</code>, <code>"Enter"</code>, <code>"Escape"</code>, <code>"ShiftLeft"</code>, <code>"ArrowUp"</code>… The code is the place of the key, not its letter: <code>"KeyW"</code> is the key above <code>"KeyS"</code> on a QWERTY as on an AZERTY keyboard (where it is written Z), the usual WASD keys work everywhere.</li>
+    <li>Mouse buttons: <code>"MouseLeft"</code>, <code>"MouseMiddle"</code>, <code>"MouseRight"</code>, <code>"MouseBack"</code>, <code>"MouseForward"</code>. On a touch screen, a finger on the screen is <code>"MouseLeft"</code> (held while one finger touches it). The position is the one of the cameras: <code>camera.worldMousePosition</code> (in the world) or <code>camera.cameraMousePosition</code> (in the camera).</li>
+    <li>Wheel: <code>"WheelUp"</code>, <code>"WheelDown"</code>, <code>"WheelLeft"</code>, <code>"WheelRight"</code> are pressed during the frame the wheel turned (never held). <code>Input.wheel</code> gives the movement of the frame in pixels.</li>
+    <li>The keys typed in a field of the page (<code>&lt;input&gt;</code>, <code>&lt;textarea&gt;</code>) are not for the game.</li>
+  </ul>
+
+  <h2 id="actions">Actions</h2>
+  <p>An action gives a name to several keys and buttons. The game asks for the action, wherever its keys come from: they can change (a settings menu, a project file) without touching the game.</p>
+  <pre><code class="language-js">
+Input.bind("jump", ["Space", "ArrowUp", "KeyW"]);
+Input.bind("fire", ["KeyX", "MouseLeft"]);
+
+if (Input.wasPressed("jump")) player.jump(12);
+
+// A settings menu: the next key pressed becomes the jump key
+const key = Input.pressed[0];
+if (key) Input.bind("jump", [key]);
+  </code></pre>
+  <p>A name is an action when it is bound, else a key: <code>isDown("jump", "ShiftLeft")</code> mixes both.</p>
+
+  <h2 id="gamepads">Gamepads</h2>
+  <p>A gamepad is read like the keyboard: its buttons are names usable everywhere (<code>isDown</code>, <code>wasPressed</code>, actions). The browser only shows a gamepad to the page once one of its buttons was pressed (a privacy rule), and only to a page served over HTTPS or from <code>localhost</code>.</p>
+  <pre><code class="language-js">
+Input.bind("jump", ["Space", "PadSouth"]);
+Input.bind("left", ["ArrowLeft", "PadLeft", "PadLStickLeft"]);
+Input.bind("right", ["ArrowRight", "PadRight", "PadLStickRight"]);
+
+if (Input.wasPressed("jump")) player.jump(12);
+player.position.x += Input.axis("left", "right") * 4;   // -1..1: progressive with the stick, full with the keys
+
+const aim = Input.stick("right");                        // {x, y}, -1..1, y > 0: down
+if (Input.value("PadR2") > 0.2) accelerate(Input.value("PadR2"));   // analog trigger, 0..1
+  </code></pre>
+  <ul>
+    <li>Buttons are named by their <b>place</b>, not by what is written on them (which changes with the brand): <code>"PadSouth"</code> is the bottom face button (A on Xbox, ✕ on PlayStation, B on Nintendo), then <code>"PadEast"</code>, <code>"PadWest"</code>, <code>"PadNorth"</code>.</li>
+    <li>Shoulders and triggers: <code>"PadL1"</code>, <code>"PadR1"</code>, <code>"PadL2"</code>, <code>"PadR2"</code> (the triggers are analog: down from <code>Input.padThreshold</code>, their value with <code>Input.value()</code>). Then <code>"PadSelect"</code>, <code>"PadStart"</code>, <code>"PadL3"</code> / <code>"PadR3"</code> (sticks clicked), <code>"PadHome"</code>, and the directional pad <code>"PadUp"</code>, <code>"PadDown"</code>, <code>"PadLeft"</code>, <code>"PadRight"</code>.</li>
+    <li>The sticks are also buttons, down when pushed further than <code>Input.padThreshold</code> (0.5): <code>"PadLStickLeft"</code>, <code>"PadLStickRight"</code>, <code>"PadLStickUp"</code>, <code>"PadLStickDown"</code>, and <code>"PadRStick…"</code> for the right one.</li>
+    <li>A stick at rest is never exactly at 0: inside the dead zone (<code>Input.deadzone</code>, 0.15) it counts as 0, outside it its value goes again from 0 to 1.</li>
+    <li>Several gamepads: the names above are down when one of them holds the button. <code>value()</code>, <code>axis()</code>, <code>stick()</code>, <code>vibrate()</code> take the index of a gamepad as last argument to read only this one. For a game with several players, see <a href="#players">Players</a>.</li>
+  </ul>
+  <h3 id="gamepad-connection">Connection</h3>
+  <p>The browser knows the layout of most gamepads (<code>standard: true</code>). For the other ones the engine still reads their buttons as the standard layout, but they may be mixed up: the game chooses what to do (warn the player, offer to bind the buttons again, ignore the gamepad).</p>
+  <pre><code class="language-js">
+Input.onGamepadConnected = (pad) => {
+  // pad: {index, id, standard, vibration, player}
+  if (!pad.standard) showMessage(`${pad.id}: unknown gamepad, its buttons may be mixed up`);
+};
+Input.onGamepadDisconnected = (pad) => pauseGame();
+  </code></pre>
+  <p>They are called at the start of the frame, the buttons of the gamepad are already read. <code>Input.gamepads</code> lists the connected ones.</p>
+  <h3 id="vibration">Vibration</h3>
+  <pre><code class="language-js">
+Input.vibrate({ duration: 300, strong: 1, weak: 0.5 });   // every gamepad that can vibrate
+Input.vibrate({ duration: 100 }, 1);                      // only the gamepad 1
+Input.stopVibration();
+  </code></pre>
+  <p>Vibration depends on the browser (Chrome, Edge: yes; Firefox: rarely) and on the gamepad: <code>vibration</code> in the gamepad infos tells whether it can. When it cannot, nothing happens.</p>
+
+  <h3 id="players">Players</h3>
+  <p><code>Input.player(n)</code> (1 to 4) reads the gamepad of a player, with the same methods as <code>Input</code>: <code>isDown</code>, <code>wasPressed</code>, <code>wasReleased</code>, <code>value</code>, <code>axis</code>, <code>stick</code>, <code>vibrate</code>, <code>stopVibration</code>. The actions are the ones of <code>Input</code>, their gamepad buttons are read on the gamepad of the player only.</p>
+  <pre><code class="language-js">
+const p1 = Input.player(1), p2 = Input.player(2);
+hero.x += p1.axis("left", "right") * 4;
+if (p2.wasPressed("jump")) friend.jump(10);
+if (!p2.connected) showMessage("Player 2: connect a gamepad");
+  </code></pre>
+  <ul>
+    <li><strong>Who gets which gamepad.</strong> The gamepads go to the players in the order they are connected: the first one to player 1, the second to player 2… A disconnected gamepad keeps its player: when it comes again (the same model), it takes it back. <code>onGamepadConnected</code> tells the player (<code>pad.player</code>, <code>null</code> past 4 gamepads).</li>
+    <li><strong>By hand.</strong> <code>player.pad = index</code> gives it a gamepad of <code>Input.gamepads</code> (taken from its player): "press Start to join". <code>player.pad = null</code> frees it.</li>
+    <li><strong>Keyboard.</strong> The keyboard, the mouse, the touch controls and the gestures count for player 1 (<code>player.keyboard</code>, <code>true</code> for player 1 only): with two gamepads the keyboard does not move both heroes.</li>
+    <li><strong>Two players on one keyboard.</strong> A player can have its own actions, replacing the ones of <code>Input</code> for it; their keys always count for it:
+      <code>Input.player(2).bind("jump", ["ShiftRight", "PadSouth"])</code>.</li>
+    <li>Nothing changes for a one-player game: <code>Input.isDown("jump")</code> still reads every gamepad.</li>
+  </ul>
+
+  <h2 id="touch">Touch controls</h2>
+  <p>On a phone there is no keyboard: the <code>touchControls</code> option of a <a href="camera.html">camera</a> draws round buttons and virtual sticks over it. They give codes like keys, so one action works with the keyboard, a gamepad and the fingers:</p>
+  <pre><code class="language-js">
+const cam = Camera.create({
+  canvas, dimensions: { width: 800, height: 400 },
+  touchControls: {
+    controls: [
+      { type: "stick", side: "left" },                                   // floating: appears under the thumb
+      { type: "button", code: "TouchA", label: "A", offset: { x: 70, y: 110 } },
+      { type: "button", code: "TouchB", label: "B", offset: { x: 160, y: 60 }, color: "#f94144" },
+    ],
+  },
+});
+
+Input.bind("jump", ["Space", "PadSouth", "TouchA"]);
+Input.bind("left", ["ArrowLeft", "PadLStickLeft", "TouchLStickLeft"]);
+Input.bind("right", ["ArrowRight", "PadLStickRight", "TouchLStickRight"]);
+
+player.position.x += Input.axis("left", "right") * 4;   // progressive with a stick, full with the keys
+  </code></pre>
+  <ul>
+    <li><b>Buttons</b> <code>{type: "button", code, label, anchor, offset, radius, color, visible}</code>: <code>code</code> is the name the game reads (<code>"TouchA"</code>, <code>"TouchPause"</code>…), <code>label</code> the text drawn in it.</li>
+    <li><b>Sticks</b> <code>{type: "stick", side, mode, anchor, offset, radius, color, visible}</code>, at most two: <code>side</code> <code>"left"</code> (codes <code>"TouchLStickLeft"</code>, <code>"TouchLStickRight"</code>, <code>"TouchLStickUp"</code>, <code>"TouchLStickDown"</code>) or <code>"right"</code> (<code>"TouchRStick…"</code>). Their values are analog like the gamepad sticks (<code>Input.value()</code>, <code>Input.axis()</code>, and <code>Input.stick("left")</code> gives the gamepad or touch stick pushed the most), with the same <code>deadzone</code> and <code>padThreshold</code>.</li>
+    <li><code>mode: "floating"</code> (default): the stick appears where the thumb is put down, in the whole camera, or in its half (left / right) with two sticks; at rest it is drawn faded at its place. <code>"fixed"</code>: it only reacts when the thumb is put on it.</li>
+    <li><b>Place</b>: <code>anchor</code> is a point of the camera, <code>"bottom-right"</code> (buttons) / <code>"bottom-left"</code> (left stick) by default, also <code>"top-left"</code>, <code>"top"</code>, <code>"top-right"</code>, <code>"left"</code>, <code>"center"</code>, <code>"right"</code>, <code>"bottom"</code>. <code>offset</code> is the distance from it to the center of the control, toward the inside: <code>{x: 70, y: 110}</code> from <code>"bottom-right"</code> is 70 pixels from the right edge and 110 from the bottom. The controls stay at their place whatever the size of the camera.</li>
+    <li>Defaults: <code>radius</code> 40 (buttons) / 60 (sticks), <code>color</code> white, <code>offset</code> <code>{x: 80, y: 80}</code> / <code>{x: 120, y: 120}</code>. A finger counts a bit outside the drawing (a finger is not precise).</li>
+    <li>Several fingers at once: each one keeps the control it was put on until it is lifted (a thumb on the stick may slide over a button). A button is pressed before the zone of a floating stick. A finger on a control is not a <code>"MouseLeft"</code>; elsewhere it still is.</li>
+  </ul>
+  <p><code>visible</code>: <code>"auto"</code> (default) shows them on touch screens only, <code>"always"</code> also on a computer, where the mouse presses them (to try the game without a phone), <code>"never"</code> hides them. <code>opacity</code> (0.5 by default) is their transparency. While they are shown, the browser does not scroll or zoom the page under the fingers.</p>
+  <pre><code class="language-js">
+cam.touchControls.visible = "never";              // a cutscene
+cam.touchControls.setVisible("TouchB", false);    // one button (a stick: "left" or "right")
+cam.touchControls.positionOf("TouchA");           // {x, y} in the camera
+cam.touchControls = null;                         // no more controls
+  </code></pre>
+  <p>A project saves them with its camera (the values different from the defaults).</p>
+
+  <h2 id="gestures">Gestures</h2>
+  <p>A tap, a double tap or a swipe of a finger (or of the mouse, left button) over a camera. Each one gives a code pressed during one frame, like the wheel, and its details: where it started, in the world of the camera touched. Made for puzzle games: swipe a gem to swap it.</p>
+  <pre><code class="language-js">
+const g = Input.gesture;   // the gesture of this frame, or null
+if (g?.type === "swipe") grid.swap(grid.cellAt(g.start), g.direction);   // "left", "right", "up", "down"
+if (g?.type === "tap") select(grid.cellAt(g.start));
+
+Input.bind("confirm", ["Enter", "PadSouth", "Tap"]);       // the codes go in actions
+if (Input.wasPressed("SwipeUp")) jump();
+  </code></pre>
+  <ul>
+    <li>Codes: <code>"Tap"</code>, <code>"DoubleTap"</code>, <code>"SwipeLeft"</code>, <code>"SwipeRight"</code>, <code>"SwipeUp"</code>, <code>"SwipeDown"</code>: <code>wasPressed()</code> during one frame, never held.</li>
+    <li><code>Input.gesture</code>: <code>{type: "tap" | "doubletap" | "swipe", direction, camera, start: {x, y}, end: {x, y}}</code>, positions in the world of <code>camera</code> (like <code>camera.worldMousePosition</code>). <code>Input.gestures</code> lists all the gestures of the frame (several fingers).</li>
+    <li>A <b>swipe</b> is given as soon as the finger moved far enough (once per touch, in its main direction), without waiting for it to be lifted: the gem moves at once. <code>end</code> is where the finger was then.</li>
+    <li>A <b>tap</b> is a short touch that hardly moves. A <b>double tap</b> is a second tap close to the first one, soon after: the first one is still given as a tap at once (no delay on every tap), the double tap comes after the second tap.</li>
+    <li>A camera with <a href="#touch">touch controls</a> gives no gesture, even when they are hidden (<code>visible: "auto"</code> on a computer, <code>"never"</code>): touch controls or gestures, the same on every device. A touch still makes <code>"MouseLeft"</code> down, as before.</li>
+    <li>On a phone, the browser scrolls the page when a finger moves over it and the gesture is lost: give the canvas the CSS <code>touch-action: none</code>.</li>
+  </ul>
+  <pre><code class="language-js">
+Input.gestureOptions = { swipeDistance: 40 };   // only the keys given change
+// mouse: true (the left button makes gestures), swipeDistance: 30 (CSS pixels), tapDistance: 10,
+// tapDuration: 300 (ms), doubleTapDelay: 300 (ms)
+  </code></pre>
+
+  <h2 id="prevent">Page scrolling</h2>
+  <p>By default the arrows and <kbd>Space</kbd> do not scroll the page while the game uses them. <code>Input.preventDefault</code> is the list of these keys: add <code>"MouseRight"</code> to stop the context menu of the right click, <code>"WheelUp"</code> / <code>"WheelDown"</code> to stop the page scrolling with the wheel, or set <code>[]</code> to let the page do everything.</p>
+  <pre><code class="language-js">
+Input.preventDefault = [...Input.preventDefault, "MouseRight", "WheelUp", "WheelDown"];
+  </code></pre>
+
+  <h2 id="project">In a project</h2>
+  <p>A <a href="project.html">project file</a> can hold its actions: <code>Project.load</code> binds them.</p>
+  <pre><code class="language-js">
+// project.json
+"inputs": {
+  "jump": ["Space", "ArrowUp", "KeyW"],
+  "fire": ["KeyX", "MouseLeft"]
+}
+
+// The game
+if (Input.wasPressed("jump")) player.jump(12);
+  </code></pre>
+
+  <h2>Methods</h2>
+  <table>
+    <tr><th>Method</th><th>Description</th></tr>
+    <tr><td><code>Input.isDown(...names)</code></td><td>Static. <code>true</code> when one of the keys, buttons or actions is held.</td></tr>
+    <tr><td><code>Input.wasPressed(...names)</code></td><td>Static. <code>true</code> when one of them was pressed during this frame (see <a href="#frames">above</a>). Wheel directions too.</td></tr>
+    <tr><td><code>Input.wasReleased(...names)</code></td><td>Static. <code>true</code> when one of them was released during this frame.</td></tr>
+    <tr><td><code>Input.bind(action, keys)</code></td><td>Static. Binds an action to a key or an array of keys and buttons. Binding it again replaces its keys.</td></tr>
+    <tr><td><code>Input.unbind(action)</code></td><td>Static. Removes an action.</td></tr>
+    <tr><td><code>Input.keysOf(action)</code></td><td>Static. The keys of an action (a new array), <code>null</code> when it is not bound.</td></tr>
+    <tr><td><code>Input.value(name, pad?)</code></td><td>Static. Value of a key, button or action from 0 to 1: analog for the triggers and the stick directions, 0 or 1 for the rest. An action gives the highest value of its keys. With <code>pad</code>: only this gamepad.</td></tr>
+    <tr><td><code>Input.axis(negative, positive, pad?)</code></td><td>Static. <code>value(positive) - value(negative)</code>, from -1 to 1.</td></tr>
+    <tr><td><code>Input.stick(name = "left", pad?)</code></td><td>Static. Position of the <code>"left"</code> or <code>"right"</code> stick, dead zone applied: <code>{x, y}</code> from -1 to 1. Without <code>pad</code>: the stick pushed the most among the gamepads.</td></tr>
+    <tr><td><code>Input.vibrate({duration, strong, weak}, pad?)</code></td><td>Static. Makes the gamepads vibrate (<code>duration</code> 200 ms, <code>strong</code> and <code>weak</code> motors 1 by default, 0 to 1). Returns the number of gamepads asked.</td></tr>
+    <tr><td><code>Input.stopVibration(pad?)</code></td><td>Static. Stops the vibration.</td></tr>
+    <tr><td><code>Input.player(n)</code></td><td>Static. Player <code>n</code> (1 to 4), see <a href="#players">Players</a>: <code>isDown</code>, <code>wasPressed</code>, <code>wasReleased</code>, <code>value(name)</code>, <code>axis(negative, positive)</code>, <code>stick(name)</code>, <code>vibrate(options)</code>, <code>stopVibration()</code> for its gamepad; <code>bind</code>, <code>unbind</code>, <code>keysOf</code>: its own actions. Properties: <code>number</code>, <code>connected</code>, <code>gamepad</code> (infos or <code>null</code>), <code>pad</code> (index or <code>null</code>, settable), <code>keyboard</code>.</td></tr>
+  </table>
+
+  <h2>Properties</h2>
+  <table>
+    <tr><th>Name</th><th>Description</th></tr>
+    <tr><td><code>Input.bindings</code></td><td>Static. Every action and its keys: <code>{action: [keys]}</code> (a copy). Setting it replaces every action.</td></tr>
+    <tr><td><code>Input.preventDefault</code></td><td>Static. Keys and buttons whose action of the browser is stopped (see <a href="#prevent">above</a>). <code>["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]</code> by default.</td></tr>
+    <tr><td><code>Input.down</code></td><td>Static, read-only. Keys and buttons held now (a new array).</td></tr>
+    <tr><td><code>Input.pressed</code></td><td>Static, read-only. Keys and buttons pressed during this frame (a new array): "press any key", or choose a key.</td></tr>
+    <tr><td><code>Input.wheel</code></td><td>Static, read-only. Movement of the wheel during this frame, in pixels: <code>{x, y}</code> (<code>y</code> &gt; 0: down).</td></tr>
+    <tr><td><code>Input.gamepads</code></td><td>Static, read-only. Connected gamepads: <code>[{index, id, standard, vibration, player}]</code> (see <a href="#gamepad-connection">Connection</a>).</td></tr>
+    <tr><td><code>Input.players</code></td><td>Static, read-only. The 4 players (see <code>Input.player(n)</code>).</td></tr>
+    <tr><td><code>Input.onGamepadConnected</code></td><td>Static. <code>(pad) =&gt; {}</code> called when a gamepad is connected, <code>null</code> by default.</td></tr>
+    <tr><td><code>Input.onGamepadDisconnected</code></td><td>Static. <code>(pad) =&gt; {}</code> called when a gamepad is disconnected, <code>null</code> by default.</td></tr>
+    <tr><td><code>Input.deadzone</code></td><td>Static. Dead zone of the sticks, 0 to 1 (excluded). 0.15 by default.</td></tr>
+    <tr><td><code>Input.padThreshold</code></td><td>Static. Value from which a trigger or a stick direction is down as a button, 0 (excluded) to 1. 0.5 by default.</td></tr>
+    <tr><td><code>Input.gesture</code></td><td>Static, read-only. Gesture of this frame (the last one), <code>null</code>: none. See <a href="#gestures">Gestures</a>.</td></tr>
+    <tr><td><code>Input.gestures</code></td><td>Static, read-only. Every gesture of this frame (a new array).</td></tr>
+    <tr><td><code>Input.gestureOptions</code></td><td>Static. Settings of the gestures (a copy): <code>{mouse, swipeDistance, tapDistance, tapDuration, doubleTapDelay}</code>. Setting it changes the keys given.</td></tr>
+    <tr><td><code>camera.touchControls</code></td><td>Touch controls of a camera (see <a href="#touch">Touch controls</a>): <code>visible</code>, <code>opacity</code>, <code>controls</code> (copies; set to replace them), <code>shown</code> (read-only), <code>setVisible(id, visible)</code>, <code>positionOf(id)</code>. <code>null</code> without controls.</td></tr>
+  </table>
+
+  <h2>Try it</h2>
+  <p>Click the example, then: the arrows or WASD (ZQSD on an AZERTY keyboard) move the square, <kbd>Space</kbd> or a click makes it jump (once per press), the wheel changes its size. With a gamepad: the left stick or the pad moves it, the bottom button jumps (and vibrates), the triggers change its size. The keys held and pressed are shown.</p>
+  <div class="demo" data-title="Input" data-width="1000" data-height="400">
+<script type="text/plain">
+import { Camera, Scene, Input } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
+
+const canvas = document.querySelector("#gameCanvas");
+const cam = Camera.create({ canvas, position: { x: 0, y: 0 }, dimensions: { width: 1000, height: 400 }, backgroundColor: "#22223b" });
+const scene = Scene.create();
+
+Input.bind("left", ["ArrowLeft", "KeyA", "PadLeft", "PadLStickLeft"]);
+Input.bind("right", ["ArrowRight", "KeyD", "PadRight", "PadLStickRight"]);
+Input.bind("up", ["ArrowUp", "KeyW", "PadUp", "PadLStickUp"]);
+Input.bind("down", ["ArrowDown", "KeyS", "PadDown", "PadLStickDown"]);
+Input.bind("jump", ["Space", "MouseLeft", "PadSouth"]);
+Input.preventDefault = [...Input.preventDefault, "WheelUp", "WheelDown"];
+
+const square = { x: 480, y: 200, size: 40, jump: 0 };
+let jumps = 0, lastPressed = [], padMessage = "No gamepad (press one of its buttons)";
+Input.onGamepadConnected = (pad) => { padMessage = `${pad.id}${pad.standard ? "" : " (unknown layout)"}`; };
+Input.onGamepadDisconnected = () => { padMessage = "Gamepad disconnected"; };
+
+cam.onUpdate = () => {
+  square.x += Input.axis("left", "right") * 4;   // Progressive with the stick
+  square.y += Input.axis("up", "down") * 4;
+  if (Input.wasPressed("jump")) { square.jump = 20; jumps++; Input.vibrate({ duration: 120, strong: 0.6, weak: 0.3 }); }
+  square.size += (Input.value("PadR2") - Input.value("PadL2")) * 2;
+  if (square.jump > 0) square.jump--;
+  square.size = Math.max(10, Math.min(120, square.size - Input.wheel.y / 20));
+  square.x = Math.max(square.size / 2, Math.min(1000 - square.size / 2, square.x));
+  square.y = Math.max(160, Math.min(400 - square.size / 2, square.y));
+  if (Input.pressed.length) lastPressed = Input.pressed;
+};
+
+cam.postProcess = (camera) => {
+  const ctx = camera.cameraCtx;
+  const lift = Math.sin(square.jump / 20 * Math.PI) * 60;
+  ctx.fillStyle = "#c9ada7";
+  ctx.fillRect(square.x - square.size / 2, square.y - square.size / 2 - lift, square.size, square.size);
+  ctx.fillStyle = "white";
+  ctx.font = "20px sans-serif";
+  ctx.fillText(`Held: ${Input.down.join(", ") || "-"}`, 20, 40);
+  ctx.fillText(`Last pressed: ${lastPressed.join(", ") || "-"}   Jumps: ${jumps}`, 20, 75);
+  ctx.fillText(padMessage, 20, 110);
+};
+
+function mainLoop() {
+  cam.clear();
+  scene.draw(cam);
+  cam.flipBuffer();
+  requestAnimationFrame(mainLoop);
+}
+mainLoop();
+</script>
+  </div>
+</main>
+<script src="../assets/nav.js"></script>
+<script src="../assets/highlight.js"></script>
+<script src="../assets/demo.js"></script>
+</body>
+</html>

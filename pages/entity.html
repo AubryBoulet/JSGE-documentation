@@ -30,6 +30,9 @@ const player = Entity.create({
     <tr><td><code>blockedAt</code></td><td><code>null</code></td><td>With <code>physic</code>, the entity cannot enter the elements and tile map cells whose elevation is at least <code>blockedAt</code> (a number above 0). <code>null</code>: never blocked. See <a href="#blocking">Blocking</a>.</td></tr>
     <tr><td><code>elevation</code></td><td><code>null</code></td><td>Height of the entity for the other entities: it blocks those whose <code>blockedAt</code> is at most <code>elevation</code>, on the same <code>plane</code>. <code>null</code>: blocks no entity. See <a href="#blocking">Blocking</a>.</td></tr>
     <tr><td><code>plane</code></td><td><code>0</code></td><td>Level of the game the entity is on (an integer): entities block each other only on the same plane. See <a href="#planes">Planes</a>.</td></tr>
+    <tr><td><code>oneWay</code></td><td><code>null</code></td><td>With <code>elevation</code>, the entity blocks the other entities only from this side: <code>"top"</code>, <code>"bottom"</code>, <code>"left"</code> or <code>"right"</code>. <code>null</code>: every side. See <a href="#one-way">One-way platforms</a>.</td></tr>
+    <tr><td><code>carries</code></td><td><code>true</code></td><td>With <code>elevation</code>, the entities standing on it (with a gravity) move with it: a moving platform. See <a href="#moving-platforms">Moving platforms</a>.</td></tr>
+    <tr><td><code>anchor</code></td><td><code>null</code></td><td>Follow another entity: <code>{to, offset, flip, rotate, destroyWithParent}</code>, the same as <code>attachTo()</code>. See <a href="#anchoring">Anchoring</a>.</td></tr>
     <tr><td><code>gravity</code></td><td><code>null</code></td><td>Pull on one axis in pixels per frame², with <code>physic</code>: <code>{y: 0.5}</code> downward, <code>{y: -0.5}</code> upward, <code>{x: ±0.5}</code> sideways. See <a href="#gravity">Gravity</a>.</td></tr>
     <tr><td><code>maxFallSpeed</code></td><td><code>null</code></td><td>Highest fall speed in pixels per frame. <code>null</code>: no limit.</td></tr>
     <tr><td><code>onLand</code></td><td><code>null</code></td><td>Called once when the entity lands: <code>onLand(entity, speed)</code>, <code>speed</code> being the fall speed at the impact.</td></tr>
@@ -159,6 +162,7 @@ const arrow  = Entity.create({ sprite: arrowSprite, physic: true, blockedAt: 2 }
     <li>The obstacles are the elements and maps of the scenes drawn by the cameras that draw the entity, in view or not. An entity already inside an obstacle can move out of it.</li>
     <li><code>entity.blocked</code> tells which sides were stopped during the last update: <code>{left, right, top, bottom}</code>. <code>bottom</code> means the entity walked into a ground below it.</li>
     <li>An element that stops the entity triggers its <code>onCollision</code> callback, even though their hit boxes only touch.</li>
+    <li>Many obstacles: from 32 elements and entities that block, they are put in a spatial grid on each frame, so a moving entity only tests the obstacles near its way (the tile maps already test only the cells under it). Nothing to set up, the moves are the same.</li>
   </ul>
   <h3 id="entity-blocking">Between entities</h3>
   <p>An entity with an <code>elevation</code> blocks the other entities like a GameElement does, if they are on the same <code>plane</code>. Without <code>elevation</code> (the default), it blocks nobody. The plane is independent of the drawing order (<code>zOrder</code>): a player walking on a bridge (plane 1) is not blocked by a boat passing under it (plane 0). The game changes the plane when the player goes up on the bridge.</p>
@@ -188,6 +192,76 @@ const offBridge = GameElement.create({ sprite: markerSprite, elevation: 0, posit
   onCollision: (entity) => { entity.plane = 0; scene.zOrder(entity, 1); }
 });
   </code></pre>
+
+  <h3 id="one-way">One-way platforms</h3>
+  <p>An obstacle with a <code>oneWay</code> side only blocks the entities coming from that side. With <code>"top"</code>, the usual platform: the entities jump through it from below, walk through it sideways, and land on it from above. <code>"bottom"</code> is the same for a gravity pointing up, <code>"left"</code> and <code>"right"</code> make walls that let the entities through in one direction only. The side is the side in the world: flipping or rotating the obstacle does not change it.</p>
+  <ul>
+    <li><strong>Tiles</strong>: the <code>oneWay</code> of a <a href="sprite.html#tiles">tileset</a>, <code>{ tileNumber: side }</code>, beside its <code>elevations</code>. When a cell has several blocking tiles (several layers), a tile without <code>oneWay</code> wins: the cell blocks from every side.</li>
+    <li><strong>Elements</strong>: <a href="element.html">GameElement</a> <code>oneWay</code>.</li>
+    <li><strong>Entities</strong>: <code>oneWay</code> with an <code>elevation</code> (see <a href="#entity-blocking">Between entities</a>).</li>
+  </ul>
+  <p>An entity partly inside a platform is not stopped by it: after a jump through it, the entity lands on it once its feet are above it again. <code>grounded</code>, <code>onLand</code> and <code>blocked</code> work as on a solid ground. The <code>elevation</code> / <code>blockedAt</code> and <code>plane</code> rules still apply, and a platform that stops an entity counts as a collision.</p>
+  <p><code>dropThrough()</code> lets the entity go down through the platforms it stands on: they are ignored until the entity no longer touches them. The next platform below still stops it.</p>
+  <pre><code class="language-js">
+const tiles = await Sprite.load({ src: "assets/tiles.png", tiles: { width: 16, height: 16,
+  elevations: { 1: 1, 7: 1 }, oneWay: { 7: "top" } } });   // 1 ground, 7 wooden plank
+const lift = GameElement.create({ sprite: plankSprite, position: { x: 300, y: 200 }, oneWay: "top" });
+
+if (keys.down &amp;&amp; keys.jump &amp;&amp; player.grounded) player.dropThrough();
+else if (keys.jump &amp;&amp; player.grounded) player.jump(9);
+  </code></pre>
+  <div class="demo" data-title="One-way platforms" data-width="1000" data-height="500">
+<script type="text/plain">
+import { Camera, Sprite, Scene, Entity, TileMap } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
+
+const canvas = document.querySelector("#gameCanvas");
+const cam = Camera.create({ canvas, position: { x: 0, y: 0 }, dimensions: { width: 1000, height: 500 }, backgroundColor: "#1d3557" });
+
+// Tiles of 20 x 20: 0 empty, 1 ground, 2 wooden plank (one-way from the top)
+const tileset = Sprite.create({ dimensions: { width: 60, height: 20 },
+  tiles: { width: 20, height: 20, elevations: { 1: 1, 2: 1 }, oneWay: { 2: "top" } } });
+tileset.ctx.fillStyle = "#6a994e"; tileset.ctx.fillRect(20, 0, 20, 20);
+tileset.ctx.fillStyle = "#386641"; tileset.ctx.fillRect(20, 16, 20, 4);
+tileset.ctx.fillStyle = "#bc6c25"; tileset.ctx.fillRect(40, 0, 20, 6);    // a plank: only its top is drawn
+tileset.ctx.fillStyle = "#7f4f24"; tileset.ctx.fillRect(43, 6, 3, 8); tileset.ctx.fillRect(54, 6, 3, 8);
+const map = TileMap.create({ tileset, columns: 50, rows: 25 });
+map.fill(1, { row: 23, rows: 2 });                                                   // ground
+map.fill(1, { column: 0, columns: 1 }); map.fill(1, { column: 49, columns: 1 });    // walls
+map.fill(2, { column: 6, row: 19, columns: 12, rows: 1 });                           // planks
+map.fill(2, { column: 10, row: 15, columns: 12, rows: 1 });
+map.fill(2, { column: 22, row: 11, columns: 12, rows: 1 });
+map.fill(2, { column: 34, row: 15, columns: 10, rows: 1 });
+
+const hero = Sprite.create({ dimensions: { width: 20, height: 28 } });
+hero.ctx.fillStyle = "#ffd166"; hero.ctx.fillRect(0, 0, 20, 28);
+const player = Entity.create({ sprite: hero, position: { x: 60, y: 400 }, physic: true, blockedAt: 1,
+  gravity: { y: 0.6 }, maxFallSpeed: 12 });
+
+const scene = Scene.create();
+scene.add(map);
+scene.add(player, 1);
+
+// Click the example, then: left / right to walk, up or space to jump, down + jump to drop through a plank
+const keys = {};
+addEventListener("keydown", (e) => { keys[e.code] = true; e.preventDefault(); });
+addEventListener("keyup", (e) => { keys[e.code] = false; });
+
+cam.onUpdate = () => {
+  player.velocity = { x: (keys.ArrowRight ? 4 : 0) - (keys.ArrowLeft ? 4 : 0), y: 0 };
+  const jump = keys.ArrowUp || keys.Space;
+  if (jump && keys.ArrowDown && player.grounded) player.dropThrough();
+  else if (jump && player.grounded) player.jump(12);
+};
+
+function mainLoop() {
+  cam.clear();
+  scene.draw(cam);
+  cam.flipBuffer();
+  requestAnimationFrame(mainLoop);
+}
+mainLoop();
+</script>
+  </div>
 
   <h2 id="gravity">Gravity</h2>
   <p>With <code>physic: true</code>, <code>gravity</code> pulls the entity along one axis. On every update the gravity is added to <code>fallSpeed</code> (capped by <code>maxFallSpeed</code>), and the entity moves by <code>fallSpeed</code> toward the gravity, besides its <code>velocity</code>. The gravity has its own speed: setting <code>velocity</code> to walk does not cancel a fall. Remember that <strong>y grows downward</strong>: a usual gravity is <code>{y: 0.5}</code>.</p>
@@ -272,6 +346,180 @@ mainLoop();
 </script>
   </div>
 
+  <h2 id="anchoring">Anchoring</h2>
+  <p><code>child.attachTo(parent, options)</code> makes an entity follow another one: a hat on the head of a player, a sword in its hand, a shield turning with it. On each update the child is put at <code>offset</code> from the position of the parent. Its own moves are replaced: its <code>velocity</code>, gravity and blocking are ignored, but its <a href="#collisions">collisions</a> still work (a sword that hits the slimes). Its <code>onUpdate</code> is still called, before it is placed. The parent is always updated first, whatever the z-order of the two: the child is never one frame late, and it can be drawn behind (a cape) or in front of the parent (a hat).</p>
+  <pre><code class="language-js">
+const hat = Entity.create({ sprite: hatSprite });
+hat.attachTo(player, { offset: { x: 4, y: -10 } });   // 4 px right, 10 px above the top left corner of the player
+scene.add(player, 1);
+scene.add(hat, 2);
+
+hat.detach();                                          // the hat falls off: it stays where it is, free again
+  </code></pre>
+  <table>
+    <tr><th>Option</th><th>Default</th><th>Description</th></tr>
+    <tr><td><code>offset</code></td><td><code>{x:0, y:0}</code></td><td>Position of the child from the position (top left corner) of the parent, in pixels.</td></tr>
+    <tr><td><code>flip</code></td><td><code>true</code></td><td>The child takes the <code>flippedX</code> / <code>flippedY</code> of the parent, and the offset is mirrored: the hat stays on the head of a player looking left.</td></tr>
+    <tr><td><code>rotate</code></td><td><code>true</code></td><td>The child takes the <code>angle</code> of the parent, and the offset turns around the <code>origin</code> of the parent: they turn as one picture.</td></tr>
+    <tr><td><code>destroyWithParent</code></td><td><code>true</code></td><td>When the parent is destroyed, the child is destroyed too. <code>false</code>: the child is set free (<code>detach()</code>) and stays in its scenes.</td></tr>
+  </table>
+  <ul>
+    <li>The option <code>anchor</code> of <code>Entity.create()</code> does the same: <code>{ to: player, offset: { x: 4, y: -10 } }</code>. <code>entity.anchor</code> returns these settings, or <code>null</code>; <code>entity.children</code> lists the objects anchored to an entity.</li>
+    <li>A child can have children of its own (a gem on the hat). An entity cannot be anchored to one of its own children.</li>
+    <li>A child and its parent never block each other. The child does not stand on platforms: it cannot be carried (see below).</li>
+    <li><code>clone()</code> copies the anchor of a child (the copy follows the same parent), but not the children of a parent: the copy of a player has no hat.</li>
+    <li>In a <a href="project.html">project</a>, the anchor is saved with the name of the parent (<code>"anchor": { "to": "player" }</code>): the parent needs a <code>name</code>, else the anchor is not exported and a warning is logged. The parent is searched in the scene of the child first, then in the other scenes.</li>
+  </ul>
+  <p>A <a href="particleEmitter.html">ParticleEmitter</a> can be anchored the same way, <code>torch.attachTo(player, { offset: { x: 18, y: 6 } })</code>: it emits from that point of the parent, mirrored with <code>flip</code> and turned with <code>rotate</code>. An emitter has no flip nor angle of its own, though: when the parent turns, its <code>direction</code> and <code>angleRange</code> do not change. Update them yourself, for example in the <code>onUpdate</code> of the parent (the exhaust of a ship sends its particles backward).</p>
+  <div class="demo" data-title="Anchoring" data-width="1000" data-height="500">
+<script type="text/plain">
+import { Camera, Sprite, Scene, Entity, ParticleEmitter } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
+
+const canvas = document.querySelector("#gameCanvas");
+const cam = Camera.create({ canvas, position: { x: 0, y: 0 }, dimensions: { width: 1000, height: 500 }, backgroundColor: "#264653" });
+
+// A knight looking right, a hat and a sword
+const knightSprite = Sprite.create({ dimensions: { width: 40, height: 50 } });
+knightSprite.ctx.fillStyle = "#e9c46a"; knightSprite.ctx.fillRect(0, 0, 40, 50);
+knightSprite.ctx.fillStyle = "#000"; knightSprite.ctx.fillRect(28, 12, 6, 6);           // the eye: it looks right
+const hatSprite = Sprite.create({ dimensions: { width: 40, height: 16 } });
+hatSprite.ctx.fillStyle = "#e76f51"; hatSprite.ctx.fillRect(0, 12, 40, 4); hatSprite.ctx.fillRect(4, 0, 26, 12);
+const swordSprite = Sprite.create({ dimensions: { width: 40, height: 6 } });
+swordSprite.ctx.fillStyle = "#adb5bd"; swordSprite.ctx.fillRect(8, 1, 32, 4);
+swordSprite.ctx.fillStyle = "#6d4c41"; swordSprite.ctx.fillRect(0, 0, 8, 6);
+
+const knight = Entity.create({ sprite: knightSprite, position: { x: 480, y: 220 }, scale: 2 });
+const hat = Entity.create({ sprite: hatSprite, scale: 2, anchor: { to: knight, offset: { x: 0, y: -30 } } });
+const sword = Entity.create({ sprite: swordSprite, scale: 2 });
+sword.attachTo(knight, { offset: { x: 70, y: 56 } });
+// A torch in the other hand: its flames always go up, whatever the knight does
+const torch = ParticleEmitter.create({ speed: { min: 1, max: 2 }, dimensions: { width: 6, height: 6 },
+  colorRange: { startColor: "#ff4400", endColor: "#ffff00" }, lifetime: { min: 0.3, max: 0.8 },
+  emissionRate: 30, emissionDuration: 0, angleRange: { min: 250, max: 290 } });
+torch.attachTo(knight, { offset: { x: 4, y: 50 } });
+torch.startEmission();
+
+const scene = Scene.create();
+scene.add(sword, 0);    // behind the knight: the parent still moves first
+scene.add(knight, 1);
+scene.add(hat, 2);
+scene.add(torch, 3);
+
+// Click the example, then: left / right to walk (the knight turns), up / down to turn it, space: the hat falls or comes back
+const keys = {};
+addEventListener("keydown", (e) => {
+  keys[e.code] = true; e.preventDefault();
+  if (e.code === "Space" && !e.repeat) {
+    if (hat.anchor) { hat.detach(); hat.velocity = { x: 0, y: 3 }; }
+    else { hat.velocity = { x: 0, y: 0 }; hat.attachTo(knight, { offset: { x: 0, y: -30 } }); }
+  }
+});
+addEventListener("keyup", (e) => { keys[e.code] = false; });
+
+cam.onUpdate = () => {
+  const dx = (keys.ArrowRight ? 4 : 0) - (keys.ArrowLeft ? 4 : 0);
+  knight.velocity = { x: dx, y: 0 };
+  if (dx) knight.flippedX = dx < 0;
+  if (keys.ArrowUp) knight.rotate(-3);
+  if (keys.ArrowDown) knight.rotate(3);
+  if (hat.position.y > 500) hat.velocity = { x: 0, y: 0 };
+};
+
+function mainLoop() {
+  cam.clear();
+  scene.draw(cam);
+  cam.flipBuffer();
+  requestAnimationFrame(mainLoop);
+}
+mainLoop();
+</script>
+  </div>
+
+  <h3 id="moving-platforms">Moving platforms</h3>
+  <p>An entity with an <code>elevation</code> is a platform for the entities it <a href="#entity-blocking">blocks</a>. When it moves, by its <code>velocity</code> or by the code of the game, the entities standing on it with a <a href="#gravity">gravity</a> move with it: sideways, up and down, without falling or sinking into it. <code>rider.standingOn</code> is the entity it stands on. The riders are still stopped by the walls they meet, and a jump sets them free. It works with one-way platforms too (a lift that goes up through the floors).</p>
+  <pre><code class="language-js">
+const lift = Entity.create({ sprite: liftSprite, position: { x: 300, y: 400 }, elevation: 1, oneWay: "top",
+  velocity: { x: 0, y: -1 },
+  onUpdate: (lift) => { if (lift.position.y &lt; 100 || lift.position.y &gt; 400) lift.velocity.y *= -1; } });
+
+// A platform that vanishes from time to time: it neither blocks nor carries
+cloud.elevation = null; cloud.carries = false; cloud.opacity = 0.3;
+  </code></pre>
+  <ul>
+    <li><code>carries: false</code> (option or property) keeps the platform blocking but stops carrying: it slides under its riders.</li>
+    <li>The carrying needs the riders to have a gravity, as they must stand on the platform. In a game seen from above, without gravity, move the entities yourself in the <code>onUpdate</code> of the platform (for example the entities whose hit box is on a raft).</li>
+    <li>An anchored entity is never carried: it follows its parent only.</li>
+  </ul>
+  <div class="demo" data-title="Moving platforms" data-width="1000" data-height="500">
+<script type="text/plain">
+import { Camera, Sprite, Scene, Entity, TileMap } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
+
+const canvas = document.querySelector("#gameCanvas");
+const cam = Camera.create({ canvas, position: { x: 0, y: 0 }, dimensions: { width: 1000, height: 500 }, backgroundColor: "#1d3557" });
+
+// Tiles of 20 x 20: 0 empty, 1 ground
+const tileset = Sprite.create({ dimensions: { width: 40, height: 20 }, tiles: { width: 20, height: 20, elevations: { 1: 1 } } });
+tileset.ctx.fillStyle = "#6a994e"; tileset.ctx.fillRect(20, 0, 20, 20);
+tileset.ctx.fillStyle = "#386641"; tileset.ctx.fillRect(20, 16, 20, 4);
+const map = TileMap.create({ tileset, columns: 50, rows: 25 });
+map.fill(1, { row: 23, rows: 2 });                                                     // ground
+map.fill(1, { column: 0, columns: 1 }); map.fill(1, { column: 49, columns: 1 });      // walls
+map.fill(1, { column: 40, row: 9, columns: 9, rows: 1 });                              // a ledge at the top right
+map.fill(1, { column: 30, row: 3, columns: 1, rows: 7 });                              // a wall that stops the riders
+
+const plank = (color) => {
+  const s = Sprite.create({ dimensions: { width: 120, height: 16 } });
+  s.ctx.fillStyle = color; s.ctx.fillRect(0, 0, 120, 16);
+  return s;
+};
+// Goes left and right
+const ferry = Entity.create({ sprite: plank("#bc6c25"), position: { x: 100, y: 360 }, elevation: 1, velocity: { x: 2, y: 0 },
+  onUpdate: (p) => { if (p.position.x < 60 || p.position.x > 380) p.velocity.x *= -1; } });
+// Goes up and down, jump through it from below
+const lift = Entity.create({ sprite: plank("#e9c46a"), position: { x: 620, y: 400 }, elevation: 1, oneWay: "top", velocity: { x: 0, y: -1.5 },
+  onUpdate: (p) => { if (p.position.y < 180 || p.position.y > 420) p.velocity.y *= -1; } });
+// Goes along the top, against the wall at x 600: its riders are stopped there
+const cloud = Entity.create({ sprite: plank("#f1faee"), position: { x: 420, y: 160 }, elevation: 1, velocity: { x: -2, y: 0 },
+  onUpdate: (p) => { if (p.position.x < 300 || p.position.x > 760) p.velocity.x *= -1; } });
+
+const hero = Sprite.create({ dimensions: { width: 20, height: 28 } });
+hero.ctx.fillStyle = "#ffd166"; hero.ctx.fillRect(0, 0, 20, 28);
+const player = Entity.create({ sprite: hero, position: { x: 60, y: 400 }, physic: true, blockedAt: 1,
+  gravity: { y: 0.6 }, maxFallSpeed: 12 });
+
+const scene = Scene.create();
+scene.add(map);
+scene.add(ferry, 1); scene.add(lift, 1); scene.add(cloud, 1);
+scene.add(player, 2);
+
+// Click the example, then: left / right to walk, up or space to jump, down + jump to drop through the yellow lift
+const keys = {};
+addEventListener("keydown", (e) => { keys[e.code] = true; e.preventDefault(); });
+addEventListener("keyup", (e) => { keys[e.code] = false; });
+
+cam.onUpdate = () => {
+  player.velocity = { x: (keys.ArrowRight ? 4 : 0) - (keys.ArrowLeft ? 4 : 0), y: 0 };
+  const jump = keys.ArrowUp || keys.Space;
+  if (jump && keys.ArrowDown && player.grounded) player.dropThrough();
+  else if (jump && player.grounded) player.jump(12);
+};
+
+cam.postProcess = (camera) => {
+  camera.cameraCtx.fillStyle = "white";
+  camera.cameraCtx.font = "18px sans-serif";
+  camera.cameraCtx.fillText("standingOn: " + (player.standingOn ? ["ferry", "lift", "cloud"][[ferry, lift, cloud].indexOf(player.standingOn)] : "null"), 30, 40);
+};
+
+function mainLoop() {
+  cam.clear();
+  scene.draw(cam);
+  cam.flipBuffer();
+  requestAnimationFrame(mainLoop);
+}
+mainLoop();
+</script>
+  </div>
+
   <h2>Methods</h2>
   <table>
     <tr><th>Method</th><th>Description</th></tr>
@@ -281,10 +529,13 @@ mainLoop();
     <tr><td><code>addColisionWithEntity(entity, callback)</code></td><td>Deprecated, use the <a href="#collisions">groups</a>. Registers a collision with one entity.</td></tr>
     <tr><td><code>addColisionWithArrayOfEntities(entities, callback)</code></td><td>Deprecated, use the <a href="#collisions">groups</a>. Registers the same callback for every entity of an array.</td></tr>
     <tr><td><code>removeColisionWithEntity(entity)</code></td><td>Deprecated. Unregisters a collision.</td></tr>
-    <tr><td><code>destroy()</code></td><td>Removes the entity from every scene it was added to. See also the scene <a href="scene.html#bounds">bounds</a>.</td></tr>
-    <tr><td><code>clone(options, assigns)</code></td><td>Returns a copy of the entity, added to no scene. See <a href="#cloning">Cloning</a>.</td></tr>
+    <tr><td><code>destroy()</code></td><td>Removes the entity from every scene it was added to. Its <a href="#anchoring">children</a> are destroyed too, or set free when their <code>destroyWithParent</code> is <code>false</code>. See also the scene <a href="scene.html#bounds">bounds</a>.</td></tr>
+    <tr><td><code>attachTo(parent, { offset, flip, rotate, destroyWithParent })</code></td><td>Makes the entity follow another one. See <a href="#anchoring">Anchoring</a>.</td></tr>
+    <tr><td><code>detach()</code></td><td>Sets the entity free from its parent: it stays where it is.</td></tr>
+    <tr><td><code>clone(options, assigns)</code></td><td>Returns a copy of the entity, added to no scene. A copy has no <a href="#anchoring">children</a>. See <a href="#cloning">Cloning</a>.</td></tr>
     <tr><td><code>assign(objects, { overwrite = false })</code></td><td>Copies the properties of the given objects onto the entity.</td></tr>
     <tr><td><code>jump(force)</code></td><td>Throws the entity against its gravity: <code>fallSpeed</code> becomes <code>-force</code>. See <a href="#gravity">Gravity</a>.</td></tr>
+    <tr><td><code>dropThrough()</code></td><td>Goes down through the one-way platforms the entity stands on: they stop blocking it until it no longer touches them. Returns <code>true</code> when it touches one. See <a href="#one-way">One-way platforms</a>.</td></tr>
     <tr><td><code>restartAnimation()</code></td><td>Plays the current animation again from its first picture.</td></tr>
     <tr><td><code>resetAcceleration()</code></td><td>Restarts the <code>acceleration</code> ramp from zero.</td></tr>
     <tr><td><code>rotate(angle, { relative = true })</code></td><td>Turns the entity by <code>angle</code> degrees (clockwise), or sets its angle with <code>{ relative: false }</code>. See <a href="#rotation">Rotation</a>.</td></tr>
@@ -303,6 +554,11 @@ mainLoop();
     <tr><td><code>blocked</code></td><td>Read-only. Sides stopped by an obstacle during the last update: <code>{left, right, top, bottom}</code>.</td></tr>
     <tr><td><code>elevation</code></td><td>Height for the other entities, or <code>null</code>. See <a href="#entity-blocking">Between entities</a>.</td></tr>
     <tr><td><code>plane</code></td><td>Level of the game (integer): entities block each other only on the same plane, elements and layers with a plane only stop the entities of their plane. See <a href="#planes">Planes</a>.</td></tr>
+    <tr><td><code>oneWay</code></td><td>Side the entity blocks the other entities from, or <code>null</code>. See <a href="#one-way">One-way platforms</a>.</td></tr>
+    <tr><td><code>carries</code></td><td>Boolean: the entities standing on it move with it. See <a href="#moving-platforms">Moving platforms</a>.</td></tr>
+    <tr><td><code>standingOn</code></td><td>Read-only. Entity this one stood on during its last update (a platform carrying it), or <code>null</code> (on nothing, or on tiles and elements).</td></tr>
+    <tr><td><code>anchor</code></td><td><code>{to, offset, flip, rotate, destroyWithParent}</code> when it follows a parent, or <code>null</code>. Assign an object with <code>to</code> to anchor it, <code>null</code> to set it free. See <a href="#anchoring">Anchoring</a>.</td></tr>
+    <tr><td><code>children</code></td><td>Read-only. Entities and particle emitters anchored to this entity (a new array).</td></tr>
     <tr><td><code>gravity</code></td><td><code>{x}</code> or <code>{y}</code> in pixels per frame², or <code>null</code>. See <a href="#gravity">Gravity</a>.</td></tr>
     <tr><td><code>maxFallSpeed</code></td><td>Highest fall speed in pixels per frame, or <code>null</code>.</td></tr>
     <tr><td><code>fallSpeed</code></td><td>Current speed along the gravity in pixels per frame: above 0 falling, below 0 jumping.</td></tr>

@@ -34,6 +34,9 @@ scene.add(fire, 1);       // drawn above z-order 0
     <tr><td><code>stopEmission()</code></td><td>Stops emitting. Existing particles finish their life.</td></tr>
     <tr><td><code>draw(camera, zOrder = 0)</code></td><td>Queues the emitter on a camera for the current frame. Not needed if the emitter is in a <a href="scene.html">Scene</a>.</td></tr>
     <tr><td><code>clone(options)</code></td><td>Returns a new emitter with the same settings and name, not emitting; <code>options</code> (those of <code>create()</code>) replace the copied ones, e.g. <code>clone({ position: { x, y } })</code>. Use it to have several bursts at the same time, since one emitter has a single running emission.</td></tr>
+    <tr><td><code>attachTo(parent, { offset, flip, rotate, destroyWithParent })</code></td><td>Makes the emitter follow an <a href="entity.html">Entity</a>. See <a href="#anchoring">Following an entity</a>.</td></tr>
+    <tr><td><code>detach()</code></td><td>Sets the emitter free from its parent: it stays where it is.</td></tr>
+    <tr><td><code>destroy()</code></td><td>Removes the emitter from every scene it was added to and stops it; its particles disappear.</td></tr>
     <tr><td><code>toJSON()</code></td><td>Returns the options of <code>ParticleEmitter.create()</code> describing the emitter. Used by <a href="project.html">Project</a>.</td></tr>
   </table>
 
@@ -52,9 +55,23 @@ scene.add(fire, 1);       // drawn above z-order 0
     <tr><td><code>acceleration</code></td><td><code>{x:0, y:0}</code></td><td>Added to the velocity of each particle on every frame: gravity, wind…</td></tr>
     <tr><td><code>colorRange</code></td><td><code>{startColor:"#ffffff", endColor:"#000000"}</code></td><td>Each particle gets a random color between the two. Use hex (<code>"#ff4400"</code>) or <code>"rgb(255, 68, 0)"</code>. Color names such as <code>"blue"</code> are not supported.</td></tr>
     <tr><td><code>colorChangeRate</code></td><td><code>{r:0, g:0, b:0}</code></td><td>Amount added to each color channel on every frame (kept between 0 and 255), to make particles fade or change color.</td></tr>
+    <tr><td><code>anchor</code></td><td><code>null</code></td><td>Follow an entity: <code>{to, offset, flip, rotate, destroyWithParent}</code>, the same as <code>attachTo()</code>. <code>null</code>: free. See <a href="#anchoring">Following an entity</a>.</td></tr>
     <tr><td><code>name</code></td><td><code>null</code></td><td>A name, used by <code>scene.get(name)</code>.</td></tr>
     <tr><td><code>isEmitting</code></td><td>–</td><td>Read-only boolean.</td></tr>
   </table>
+
+  <h2 id="anchoring">Following an entity</h2>
+  <p><code>emitter.attachTo(entity, options)</code> keeps the emitter at an <code>offset</code> from the position of an entity, its parent: the flame of a torch, the exhaust of a ship, dust under the feet of a runner. It works like the <a href="entity.html#anchoring">anchoring of an entity</a>, with the same options: the offset is mirrored when the parent is flipped (<code>flip</code>) and turns with its angle (<code>rotate</code>), and the emitter is destroyed with its parent unless <code>destroyWithParent</code> is <code>false</code>.</p>
+  <p>An emitter has no flip nor angle of its own: when the parent turns, the <code>direction</code> and <code>angleRange</code> of the emitter do not change. Update them yourself, for example in the <code>onUpdate</code> of the parent:</p>
+  <pre><code class="language-js">
+const exhaust = ParticleEmitter.create({ emissionDuration: 0, emissionRate: 40, direction: { x: 0, y: 0 } });
+exhaust.attachTo(ship, { offset: { x: 0, y: 16 } });      // the back of the ship
+exhaust.startEmission();
+ship.onUpdate = (ship) => {
+  const back = ship.angle + 90;                          // the ship points up: at angle 0 its back is down (90°)
+  exhaust.angleRange = { min: back - 10, max: back + 10 };
+};
+  </code></pre>
 
   <h2>Several bursts: clone the emitter</h2>
   <p>While an emitter is running, calling <code>startEmission()</code> again would restart it. For effects that can overlap (impacts, explosions), clone a template, add the clone to the scene, and remove it when it is done:</p>

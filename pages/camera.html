@@ -36,6 +36,8 @@ const cam = Camera.create({
     <tr><td><code>backgroundImageVelocity</code></td><td>–</td><td><code>{x, y}</code>: pixels the background image moves on each new frame.</td></tr>
     <tr><td><code>targetFPS</code></td><td><code>60</code></td><td>Frames per second the camera tries to stabilize on. A child camera always uses the value of its parent. The game keeps this rate on every screen: on a screen refreshed faster, or at a rate that is not a multiple of it (75 Hz, 144 Hz…), some refreshes are skipped so the game runs at the same speed. After a pause (hidden tab), the missed frames are not caught up.</td></tr>
     <tr><td><code>smoothing</code></td><td><code>true</code></td><td>Smooth the images drawn scaled or rotated. <code>false</code> keeps sharp pixels, for pixel art. A child camera takes the value of its parent unless given. A <a href="tileMap.html">TileMap</a> is only smoothed when its own <code>smoothing</code> is <code>true</code> too.</td></tr>
+    <tr><td><code>light</code></td><td><code>null</code></td><td>The night: <code>{color, zOrder}</code>, the <a href="light.html">lights</a> of the scenes are cut in it. See <a href="#lighting">Lighting</a>.</td></tr>
+    <tr><td><code>touchControls</code></td><td><code>null</code></td><td>Touch buttons and sticks drawn over the camera: <code>{visible, opacity, controls}</code>. See <a href="input.html#touch">Input, touch controls</a>.</td></tr>
     <tr><td><code>onUpdate</code>, <code>postProcess</code>, <code>onMouseMove</code></td><td>–</td><td>Callbacks, see <a href="#properties">Properties and callbacks</a>. They can also be assigned later.</td></tr>
     <tr><td><code>name</code></td><td><code>null</code></td><td>A name for the camera.</td></tr>
   </table>
@@ -51,7 +53,7 @@ function mainLoop() {
 }
 mainLoop();
   </code></pre>
-  <p>If less than one frame interval has elapsed since the last frame, <code>clear()</code> does nothing and <code>flipBuffer()</code> skips the rendering, so the target FPS is respected even if <code>requestAnimationFrame</code> fires more often. <code>flipBuffer()</code> returns <code>true</code> when a frame was actually rendered. Inside a rendered frame, the order is: <code>onUpdate</code>, scenes, directly drawn elements (sorted by z-order), the lights (elements above the light engine’s <code>zOrder</code> are drawn right after them), the child cameras, <code>postProcess</code>, then the result is copied to the canvas. Scenes, elements and light emitters are drawn with the camera <a href="#scrolling">scrolling</a> applied; the light mask, the child cameras and <code>postProcess</code> are not.</p>
+  <p>If less than one frame interval has elapsed since the last frame, <code>clear()</code> does nothing and <code>flipBuffer()</code> skips the rendering, so the target FPS is respected even if <code>requestAnimationFrame</code> fires more often. <code>flipBuffer()</code> returns <code>true</code> when a frame was actually rendered. Inside a rendered frame, the order is: <code>onUpdate</code>, scenes, directly drawn elements (sorted by z-order), the lights (elements above the light engine’s <code>zOrder</code> are drawn right after them), the child cameras, <code>postProcess</code>, the <a href="input.html#touch">touch controls</a>, then the result is copied to the canvas. Scenes, elements and light emitters are drawn with the camera <a href="#scrolling">scrolling</a> applied; the light mask, the child cameras and <code>postProcess</code> are not.</p>
 
   <h2>Methods</h2>
   <table>
@@ -152,8 +154,8 @@ const minimap = Camera.create({
   <p>The <code>canvas</code> option is not needed: a child camera draws on the canvas of its parent, and uses its <code>targetFPS</code>. Its <code>position</code> is relative to the parent, and it must fit inside it (an error is thrown otherwise). The parent clears its children, and they are rendered with it on every frame. A child camera clears its own buffer but never the main canvas. Each child camera has its own <code>scroll</code>, independent from its parent’s, and its mouse position (<code>cameraMousePosition</code>, <code>isMouseOver</code>) is computed from its <code>canvasPosition</code>.</p>
   <p>A child camera is drawn inside its parent camera’s canvas, after the parent’s own elements and lights, and just before <code>postProcess</code>. It therefore covers whatever the parent drew behind it, and anything drawn in the parent’s <code>postProcess</code> ends up on top of it. Child cameras are handy for minimaps, split views, UI panels or parallax layers.</p>
 
-  <h2>Lighting</h2>
-  <p>Lights are managed by the camera: <code>camera.initMaskLightEngine()</code> returns a light engine bound to that camera. Everything about it is on the <a href="maskLightEngine.html">Light engine</a> page.</p>
+  <h2 id="lighting">Lighting</h2>
+  <p>The <code>light</code> option makes the night of the camera: <code>{color, zOrder}</code> (<code>"rgba(0, 0, 0, 0.85)"</code> and 999 by default), <code>null</code> for none. The <a href="light.html">Light</a> objects of the scenes it draws are cut in it; the objects with a zOrder above the one of the night are drawn over it. Everything is on the <a href="light.html">Light</a> page. The former <code>camera.initMaskLightEngine()</code> still works, see the <a href="maskLightEngine.html">Light engine</a> page.</p>
 
   <h2>Try it</h2>
   <p>A main camera, a child camera drawn on top of it, a square following the mouse and a button. The square is covered by the child camera, and <code>postProcess</code> redraws the covered part in yellow. Click the button to toggle that overlay.</p>
