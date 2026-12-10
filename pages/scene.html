@@ -77,7 +77,7 @@ const level = Scene.create({
   <ul>
     <li><code>onLeaveBounds</code> is called once per exit: an entity kept with <code>false</code> is reported again only after it came back inside and left again.</li>
     <li><a href="element.html">GameElements</a> are never removed: <code>onLeaveBounds</code> is only called for them, and the game decides (<code>element.destroy()</code>, move it back…).</li>
-    <li>Other objects (tile maps, gadgets, particle emitters) are not checked.</li>
+    <li>Other objects (tile maps, gadgets, particle emitters) are not checked, nor the objects in <a href="camera.html#screen-space">screen space</a>.</li>
     <li>A removed entity is freed from memory once the game keeps no reference to it: remove it from your own arrays (and from the collisions registered with the deprecated <code>addColisionWithEntity</code>).</li>
   </ul>
 

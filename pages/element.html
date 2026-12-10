@@ -30,11 +30,12 @@ scene.add(platform);
     <tr><td><code>elevation</code></td><td><code>1</code></td><td>Height of the element: it stops the entities whose <code>blockedAt</code> is lower or equal. <code>0</code>: a decor nothing bumps into. See <a href="#elevation">Elevation</a>.</td></tr>
     <tr><td><code>oneWay</code></td><td><code>null</code></td><td>The element only stops the entities coming from this side: <code>"top"</code> (a platform they jump through from below and land on), <code>"bottom"</code>, <code>"left"</code> or <code>"right"</code>. <code>null</code>: every side. See <a href="entity.html#one-way">One-way platforms</a>.</td></tr>
     <tr><td><code>plane</code></td><td><code>null</code></td><td>The element only stops the entities of this <a href="entity.html#planes">plane</a>. <code>null</code>: every plane.</td></tr>
-    <tr><td><code>position</code></td><td><code>{x:0, y:0}</code></td><td>Top-left corner of the element, in world coordinates.</td></tr>
+    <tr><td><code>position</code></td><td><code>{x:0, y:0}</code></td><td>Top-left corner of the element, in world coordinates (in pixels of the camera in screen space).</td></tr>
     <tr><td><code>scale</code></td><td><code>1</code></td><td>Size multiplier of the sprite.</td></tr>
     <tr><td><code>flippedX</code>, <code>flippedY</code></td><td><code>false</code></td><td>Mirror the element horizontally or vertically.</td></tr>
     <tr><td><code>visible</code></td><td><code>true</code></td><td>Draw the element. Hidden, it still stops the entities and calls <code>onCollision</code>: an invisible wall, a trigger zone.</td></tr>
     <tr><td><code>opacity</code></td><td><code>1</code></td><td>Opacity from 0 (transparent) to 1, for example to make it blink. A value out of range is clamped (below 0: 0, above 1: 1) with a warning in the console.</td></tr>
+    <tr><td><code>space</code></td><td><code>"world"</code></td><td><code>"screen"</code>: the position is in pixels of the camera and the element does not move with the scrolling (HUD icon). In screen space it blocks nothing and collides with nothing. See <a href="camera.html#screen-space">Screen space</a>.</td></tr>
     <tr><td><code>angle</code></td><td><code>0</code></td><td>Rotation in degrees, clockwise. See <a href="entity.html#rotation">Rotation</a>.</td></tr>
     <tr><td><code>origin</code></td><td><code>null</code></td><td>Point the sprite rotates around, <code>{x, y}</code> in pixels of the frame (before scaling). <code>null</code>: the center of the frame.</td></tr>
     <tr><td><code>onCollision</code></td><td><code>null</code></td><td>Function called when an entity touches the element. See <a href="#collisions">Collisions</a>.</td></tr>
@@ -94,7 +95,7 @@ scene.add(spikes);
     <tr><th>Name</th><th>Description</th></tr>
     <tr><td><code>sprite</code>, <code>position</code>, <code>scale</code></td><td>The sprite, the top-left position <code>{x, y}</code> and the size multiplier.</td></tr>
     <tr><td><code>hitBox</code></td><td>Read-only <code>{left, right, top, bottom}</code> in world coordinates: the tile or the whole sprite, scaled and moved by the rotation.</td></tr>
-    <tr><td><code>visible</code>, <code>opacity</code></td><td>See the creation options.</td></tr>
+    <tr><td><code>visible</code>, <code>opacity</code>, <code>space</code></td><td>See the creation options. Changing <code>space</code> does not convert the position (see <code>camera.worldToScreen()</code>).</td></tr>
     <tr><td><code>tile</code></td><td>Number of the tile drawn, or <code>null</code> for the whole sprite. See <a href="#tiles">Tiles</a>.</td></tr>
     <tr><td><code>elevation</code></td><td>Number. See <a href="#elevation">Elevation</a>.</td></tr>
     <tr><td><code>oneWay</code></td><td>Side the element blocks from, or <code>null</code>. See <a href="entity.html#one-way">One-way platforms</a>.</td></tr>

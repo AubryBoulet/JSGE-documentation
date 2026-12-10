@@ -53,7 +53,7 @@ function mainLoop() {
 }
 mainLoop();
   </code></pre>
-  <p>If less than one frame interval has elapsed since the last frame, <code>clear()</code> does nothing and <code>flipBuffer()</code> skips the rendering, so the target FPS is respected even if <code>requestAnimationFrame</code> fires more often. <code>flipBuffer()</code> returns <code>true</code> when a frame was actually rendered. Inside a rendered frame, the order is: <code>onUpdate</code>, scenes, directly drawn elements (sorted by z-order), the lights (elements above the light engine’s <code>zOrder</code> are drawn right after them), the child cameras, <code>postProcess</code>, the <a href="input.html#touch">touch controls</a>, then the result is copied to the canvas. Scenes, elements and light emitters are drawn with the camera <a href="#scrolling">scrolling</a> applied; the light mask, the child cameras and <code>postProcess</code> are not.</p>
+  <p>If less than one frame interval has elapsed since the last frame, <code>clear()</code> does nothing and <code>flipBuffer()</code> skips the rendering, so the target FPS is respected even if <code>requestAnimationFrame</code> fires more often. <code>flipBuffer()</code> returns <code>true</code> when a frame was actually rendered. Inside a rendered frame, the order is: <code>onUpdate</code>, scenes, directly drawn elements (sorted by z-order), the lights (elements above the light engine’s <code>zOrder</code> are drawn right after them), the child cameras, <code>postProcess</code>, the <a href="input.html#touch">touch controls</a>, then the result is copied to the canvas. Scenes, elements and light emitters are drawn with the camera <a href="#scrolling">scrolling</a> applied, except the objects in <a href="#screen-space">screen space</a>; the light mask, the child cameras and <code>postProcess</code> are not.</p>
 
   <h2>Methods</h2>
   <table>
@@ -62,6 +62,8 @@ mainLoop();
     <tr><td><code>flipBuffer()</code></td><td>Renders the queued elements. Returns <code>true</code> if a frame was rendered.</td></tr>
     <tr><td><code>scrollX(value, mode = "relative")</code></td><td>Scrolls the view horizontally. <code>mode</code> is <code>"relative"</code> (add <code>value</code> to the current scroll) or <code>"absolute"</code> (set it). See <a href="#scrolling">Scrolling</a>.</td></tr>
     <tr><td><code>scrollY(value, mode = "relative")</code></td><td>Same, vertically.</td></tr>
+    <tr><td><code>worldToScreen(point)</code></td><td>Converts a point <code>{x, y}</code> of the world to its position in pixels of the camera (scrolling removed). Returns a new <code>{x, y}</code>. See <a href="#screen-space">Screen space</a>.</td></tr>
+    <tr><td><code>screenToWorld(point)</code></td><td>The opposite: a position in pixels of the camera to the point of the world seen there.</td></tr>
     <tr><td><code>follow(entity, options)</code></td><td>Scrolls the camera on every frame to keep an entity in view, <code>null</code> to stop. See <a href="#follow">Following an entity</a>.</td></tr>
     <tr><td><code>moveCamera(position, mode = "relative")</code></td><td>Moves the camera and its content on the canvas. <code>mode</code> is <code>"relative"</code> (add the offset) or <code>"absolute"</code>. It is not a scrolling solution: use <code>scrollX()</code> / <code>scrollY()</code>.</td></tr>
     <tr><td><code>drawCameraBorder(color)</code></td><td>Draws the outline of the camera directly on the canvas, handy to debug a camera layout. Call it after the <code>flipBuffer()</code> of the camera (of the parent camera for a child camera), otherwise the camera image covers it.</td></tr>
@@ -101,7 +103,7 @@ mainLoop();
   <p><strong>Mouse position.</strong> The camera works out the mouse position from the position and the size of the canvas on the page, so it stays correct wherever the canvas is placed, and even if CSS scales it. Use <code>isMouseOver</code> to know whether the mouse is currently over the camera.</p>
 
   <h2 id="scrolling">Scrolling</h2>
-  <p>The positions of entities, elements, gadgets, particles and lights are <strong>world coordinates</strong>. The camera shows the part of the world starting at its <code>scroll</code> position: an element at <code>x = 1200</code> is drawn at <code>x = 200</code> in a camera scrolled by 1000 pixels. Scrolling is handled entirely by the camera, nothing has to be changed on the elements.</p>
+  <p>The positions of entities, elements, gadgets, particles and lights are <strong>world coordinates</strong> (unless an object is put in <a href="#screen-space">screen space</a>). The camera shows the part of the world starting at its <code>scroll</code> position: an element at <code>x = 1200</code> is drawn at <code>x = 200</code> in a camera scrolled by 1000 pixels. Scrolling is handled entirely by the camera, nothing has to be changed on the elements.</p>
   <pre><code class="language-js">
 cam.scrollX(4);                     // move the view 4 pixels to the right
 cam.scrollY(0, "absolute");         // back to the top
@@ -109,15 +111,45 @@ cam.scrollX(player.position.x - cam.dimensions.width / 2, "absolute");   // cent
   </code></pre>
   <table>
     <tr><th>Affected by scrolling</th><th>Not affected</th></tr>
-    <tr><td>Scenes, entities, elements, gadgets, particles, light emitters, elements drawn above the lights</td><td>The background, the light mask, child cameras, <code>postProcess</code>, <code>onUpdate</code> drawings</td></tr>
+    <tr><td>Scenes, entities, elements, gadgets, particles, light emitters, elements drawn above the lights</td><td>The background, the light mask, child cameras, <code>postProcess</code>, <code>onUpdate</code> drawings, objects in <a href="#screen-space">screen space</a></td></tr>
   </table>
   <ul>
     <li><strong>Only what is visible is drawn.</strong> Elements, entities, gadgets and lights outside the scrolled view are skipped, so a large world costs little. Particles are removed when they leave the view.</li>
-    <li><strong>Fixed interface.</strong> Draw a HUD in <code>postProcess</code> (screen coordinates), or use a child camera.</li>
+    <li><strong>Fixed interface.</strong> Put the entities, elements and gadgets of a HUD in <a href="#screen-space">screen space</a>, draw it yourself in <code>postProcess</code> (screen coordinates), or use a child camera.</li>
     <li><strong>Background.</strong> The background does not follow the scrolling. For a parallax effect, move it yourself, for example <code>cam.backgroundImagePosition = { x: -cam.scroll.x * 0.3, y: 0 }</code> with <code>backgroundImageLoop = true</code>.</li>
-    <li><strong>Mouse.</strong> <code>cameraMousePosition</code> stays in screen coordinates; <code>worldMousePosition</code> gives the world position under the mouse. Gadgets use the world position, so a scrolled button keeps reacting where it is drawn.</li>
+    <li><strong>Mouse.</strong> <code>cameraMousePosition</code> stays in screen coordinates; <code>worldMousePosition</code> gives the world position under the mouse. Gadgets use the world position, so a scrolled button keeps reacting where it is drawn (a gadget in screen space uses <code>cameraMousePosition</code>).</li>
     <li>Scroll values are rounded to the pixel when drawing, so sprites stay sharp.</li>
   </ul>
+
+  <h2 id="screen-space">Screen space</h2>
+  <p>An <a href="entity.html">Entity</a>, a <a href="element.html">GameElement</a> or a <a href="gadget.html">gadget</a> (Button, TextArea) can be placed in <strong>screen space</strong> with <code>space: "screen"</code>: its position is then in pixels of the camera drawing it, <code>(0, 0)</code> being the top left corner of the camera, and it stays in place when the camera scrolls. This is the way to build a HUD with real objects: icons, counters, a pause button, a life bar entity with its animations and its transitions.</p>
+  <pre><code class="language-js">
+const coinIcon = GameElement.create({ sprite: coinSprite, position: { x: 900, y: 20 }, space: "screen" });
+const pause = Button.create({ value: "II", position: { x: 20, y: 20 }, space: "screen", onClick: togglePause });
+hud.add(coinIcon, 100);
+hud.add(pause, 100);
+  </code></pre>
+  <ul>
+    <li><strong>Default.</strong> <code>space</code> is <code>"world"</code>. It is an option of <code>create()</code> and a property that can change during the game. Changing it does not convert the position: give the new one, with <code>camera.worldToScreen()</code> or <code>camera.screenToWorld()</code>.</li>
+    <li><strong>Drawing order.</strong> A screen object stays in its scene and keeps its z-order among the world objects: a world object with a higher z-order is drawn over it, and it is under the <a href="#lighting">night</a> unless its z-order is above the one of the night. Objects outside the camera are not drawn.</li>
+    <li><strong>No physics.</strong> In screen space an object blocks nothing, collides with nothing and the world objects do not see it. An entity is not blocked, has no gravity and carries nothing. The <a href="scene.html#bounds">bounds</a> of the scene ignore it. Back to <code>"world"</code>, everything works again.</li>
+    <li><strong>Anchors.</strong> An object can only be <a href="entity.html#anchoring">anchored</a> to an entity of the same space: an anchor between a world object and a screen object is refused with a warning. When an entity changes its space, its parent and its children of the other space are set free (warning). Particle emitters and lights always stay in the world.</li>
+    <li><strong>Several cameras.</strong> A screen object drawn by two cameras is placed in each one at the same position of the camera.</li>
+    <li><strong>Mouse.</strong> A gadget in screen space tests the mouse with <code>cameraMousePosition</code>.</li>
+  </ul>
+  <p>From the world to the HUD: when the player picks up a coin, the coin goes into screen space where it is on the screen, and a <a href="transition.html">Transition</a> brings it to the coin counter, wherever the camera scrolls in the meantime.</p>
+  <pre><code class="language-js">
+function pickUp(coin) {
+  coin.position = cam.worldToScreen(coin.position);   // same place on the screen
+  coin.space = "screen";
+  const from = { ...coin.position }, to = { x: 900, y: 20 };   // the coin icon of the HUD
+  Transition.create({
+    from: 0, to: 1, duration: 0.6, timing: "easeInOutQuad",
+    onUpdate: (t) => coin.position = { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t },
+    onEnd: () => { coin.destroy(); coins++; }
+  });
+}
+  </code></pre>
 
   <h2 id="follow">Following an entity</h2>
   <p><code>cam.follow(entity, options)</code> scrolls the camera on every frame to keep an entity in view, before anything is drawn. <code>cam.follow(null)</code> stops it.</p>
@@ -288,6 +320,101 @@ cam.postProcess = (camera) => {
   ctx.font = "16px monospace";
   ctx.fillText(`scroll.x : ${camera.scroll.x}`, 20, 34);
   ctx.fillText(`world mouse : ${Math.round(camera.worldMousePosition.x)}, ${Math.round(camera.worldMousePosition.y)}`, 20, 58);
+};
+
+function mainLoop() {
+  cam.clear();
+  scene.draw(cam);
+  cam.flipBuffer();
+  requestAnimationFrame(mainLoop);
+}
+mainLoop();
+</script>
+  </div>
+
+  <h2>Try it: screen space</h2>
+  <p>The red square runs to the right and the camera follows it. Each coin it touches goes into screen space and flies to the counter of the HUD, which never scrolls. The pause button is a Button in screen space too: it reacts to the mouse where it is drawn.</p>
+  <div class="demo" data-title="Screen space" data-width="1000" data-height="500">
+<script type="text/plain">
+import { Camera, Sprite, Scene, Entity, GameElement, Button, TextArea, Transition } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
+
+const canvas = document.querySelector("#gameCanvas");
+const cam = Camera.create({ canvas, position: { x: 0, y: 0 }, dimensions: { width: 1000, height: 500 }, backgroundColor: "#1d3557" });
+const WORLD_WIDTH = 4000;
+const scene = Scene.create();
+
+const square = (size, color) => {
+  const sprite = Sprite.create({ dimensions: { width: size, height: size } });
+  sprite.ctx.fillStyle = color;
+  sprite.ctx.fillRect(0, 0, size, size);
+  return sprite;
+};
+const coinSprite = Sprite.create({ dimensions: { width: 24, height: 24 } });
+coinSprite.ctx.fillStyle = "#ffd166";
+coinSprite.ctx.beginPath();
+coinSprite.ctx.arc(12, 12, 11, 0, Math.PI * 2);
+coinSprite.ctx.fill();
+
+// The world: posts every 250 pixels, so the scrolling shows
+for (let x = 0; x < WORLD_WIDTH; x += 250) {
+  scene.add(GameElement.create({ sprite: square(20, "#457b9d"), position: { x, y: 380 }, scale: 3, elevation: 0 }));
+}
+
+// The runner
+const runner = Entity.create({
+  sprite: square(40, "#e76f51"), position: { x: 100, y: 300 }, velocity: { x: 4, y: 0 },
+  physic: true, collidesWith: ["coin"], onCollision: (entity, coin) => pickUp(coin)
+});
+scene.add(runner, 2);
+cam.follow(runner, { bounds: { x: 0, y: 0, width: WORLD_WIDTH, height: 500 } });
+
+function placeCoins() {
+  for (let x = 400; x < WORLD_WIDTH - 200; x += 300) {
+    const y = 300 + Math.round(Math.sin(x) * 10);
+    scene.add(GameElement.create({ sprite: coinSprite, position: { x, y }, elevation: 0, group: "coin" }), 1);
+  }
+}
+placeCoins();
+
+// The HUD, in screen space
+const ICON = { x: 880, y: 24 };
+scene.add(GameElement.create({ sprite: coinSprite, position: ICON, space: "screen" }), 10);
+let coins = 0;
+const counter = TextArea.create({
+  value: "0", position: { x: 912, y: 22 }, dimensions: { width: 70, height: 30 },
+  color: "#fff", font: "bold 24px monospace", space: "screen"
+});
+scene.add(counter, 10);
+let paused = false;
+const pause = Button.create({
+  value: "Pause", position: { x: 20, y: 20 }, dimensions: { width: 110, height: 40 }, textAlign: "center",
+  hoverStyle: { backgroundColor: "#ffd166" }, space: "screen",
+  onClick: () => {
+    paused = !paused;
+    runner.velocity.x = paused ? 0 : 4;
+    pause.value = paused ? "Run" : "Pause";
+  }
+});
+scene.add(pause, 10);
+
+// World -> HUD: the coin goes into screen space where it is, then flies to the icon
+function pickUp(coin) {
+  coin.group = null;
+  coin.position = cam.worldToScreen(coin.position);
+  coin.space = "screen";
+  const from = { ...coin.position };
+  Transition.create({
+    from: 0, to: 1, duration: 0.7, timing: "easeInOutQuad",
+    onUpdate: (t) => coin.position = { x: from.x + (ICON.x - from.x) * t, y: from.y + (ICON.y - from.y) * t - Math.sin(t * Math.PI) * 120 },
+    onEnd: () => { coin.destroy(); coins++; counter.value = String(coins); }
+  });
+}
+
+cam.onUpdate = () => {
+  if (runner.position.x > WORLD_WIDTH - 60) {   // end of the world: start again
+    runner.position = { x: 100, y: 300 };
+    placeCoins();
+  }
 };
 
 function mainLoop() {

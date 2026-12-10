@@ -36,6 +36,7 @@ scene.add(button);         // or button.draw(camera) every frame
     <tr><td><code>font</code>, <code>textAlign</code>, <code>textBaseline</code>, <code>textDirection</code></td><td>–</td><td>The text settings.</td></tr>
     <tr><td><code>onClick</code>, <code>onPress</code>, <code>onMouseEnter</code>, <code>onMouseLeave</code>, <code>onMouseOver</code></td><td>–</td><td>The <a href="gadget.html">mouse events</a>.</td></tr>
     <tr><td><code>name</code></td><td><code>null</code></td><td>A name, used by <code>scene.get(name)</code>.</td></tr>
+    <tr><td><code>space</code></td><td><code>"world"</code></td><td><code>"screen"</code>: the position is in pixels of the camera, the gadget does not move with the scrolling (HUD). See <a href="camera.html#screen-space">Screen space</a>.</td></tr>
   </table>
   <p>A button with an image usually needs no border nor background color, and an image per state:</p>
   <pre><code class="language-js">

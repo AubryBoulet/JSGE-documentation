@@ -48,6 +48,7 @@ const player = Entity.create({
     <tr><td><code>angle</code></td><td><code>0</code></td><td>Rotation in degrees, clockwise. See <a href="#rotation">Rotation</a>.</td></tr>
     <tr><td><code>origin</code></td><td><code>null</code></td><td>Point the sprite rotates around, <code>{x, y}</code> in pixels of the frame (before scaling). <code>null</code>: the center of the frame.</td></tr>
     <tr><td><code>currentAnimation</code></td><td>–</td><td>Name of the animation to play, for an animated sprite. See <a href="#animation">Animation</a>.</td></tr>
+    <tr><td><code>space</code></td><td><code>"world"</code></td><td><code>"screen"</code>: the position is in pixels of the camera and the entity does not move with the scrolling (HUD). In screen space it is not blocked, has no gravity and collides with nothing. See <a href="camera.html#screen-space">Screen space</a>.</td></tr>
     <tr><td><code>autoUpdate</code></td><td><code>true</code></td><td>Update the entity every time it is drawn. See <a href="#drawing">Drawing and updating</a>.</td></tr>
     <tr><td><code>script</code></td><td><code>null</code></td><td>Path of the script holding the handlers of the entity (<code>"scripts/slime.js"</code>), kept for the visual editor and exported. See <a href="project.html#templates">Templates</a>.</td></tr>
     <tr><td><code>name</code></td><td><code>null</code></td><td>A name, used by <code>scene.get(name)</code>.</td></tr>
@@ -366,6 +367,7 @@ hat.detach();                                          // the hat falls off: it 
   <ul>
     <li>The option <code>anchor</code> of <code>Entity.create()</code> does the same: <code>{ to: player, offset: { x: 4, y: -10 } }</code>. <code>entity.anchor</code> returns these settings, or <code>null</code>; <code>entity.children</code> lists the objects anchored to an entity.</li>
     <li>A child can have children of its own (a gem on the hat). An entity cannot be anchored to one of its own children.</li>
+    <li>A child and its parent must be in the same <a href="camera.html#screen-space">space</a>: an anchor between a world object and a screen object is refused with a warning.</li>
     <li>A child and its parent never block each other. The child does not stand on platforms: it cannot be carried (see below).</li>
     <li><code>clone()</code> copies the anchor of a child (the copy follows the same parent), but not the children of a parent: the copy of a player has no hat.</li>
     <li>In a <a href="project.html">project</a>, the anchor is saved with the name of the parent (<code>"anchor": { "to": "player" }</code>): the parent needs a <code>name</code>, else the anchor is not exported and a warning is logged. The parent is searched in the scene of the child first, then in the other scenes.</li>
@@ -653,6 +655,7 @@ enemy.followField(null);   // or enemy.stopPath()
     <tr><td><code>sprite</code>, <code>position</code>, <code>scale</code></td><td>The sprite, the top-left position <code>{x, y}</code> and the size multiplier. When the new sprite has an animation with the name of the current one (a recolored copy of the sheet…), it goes on from the same picture; otherwise set <code>currentAnimation</code> again.</td></tr>
     <tr><td><code>hitBox</code></td><td>Read-only <code>{left, right, top, bottom}</code> in world coordinates: the hit box of the current animation (or the whole sprite), scaled and moved by the rotation. For example, the player lands on an enemy when <code>player.hitBox.bottom &lt;= enemy.hitBox.top</code>.</td></tr>
     <tr><td><code>visible</code>, <code>opacity</code></td><td>See the creation options.</td></tr>
+    <tr><td><code>space</code></td><td><code>"world"</code> or <code>"screen"</code>. Changing it does not convert the position (see <code>camera.worldToScreen()</code>), and sets free the parent and the children of the other space. See <a href="camera.html#screen-space">Screen space</a>.</td></tr>
     <tr><td><code>velocity</code></td><td><code>{x, y}</code> in pixels per frame. You can edit its fields directly (<code>entity.velocity.x *= -1</code> to bounce).</td></tr>
     <tr><td><code>physic</code></td><td>Enables collision checks.</td></tr>
     <tr><td><code>blockedAt</code></td><td>Lowest elevation that stops the entity, or <code>null</code>. See <a href="#blocking">Blocking</a>.</td></tr>
