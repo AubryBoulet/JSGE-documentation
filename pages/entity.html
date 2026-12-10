@@ -44,7 +44,7 @@ const player = Entity.create({
     <tr><td><code>acceleration</code></td><td><code>{x:0, y:0}</code></td><td>When set, the entity does not move at full <code>velocity</code> at once: its speed grows by this amount on each frame until it reaches the velocity. <code>resetAcceleration()</code> starts it again from zero.</td></tr>
     <tr><td><code>flippedX</code>, <code>flippedY</code></td><td><code>false</code></td><td>Mirror the entity horizontally or vertically.</td></tr>
     <tr><td><code>visible</code></td><td><code>true</code></td><td>Draw the entity. Hidden, it is still updated: it moves, blocks and collides.</td></tr>
-    <tr><td><code>opacity</code></td><td><code>1</code></td><td>Opacity from 0 (transparent) to 1, for example to make it blink.</td></tr>
+    <tr><td><code>opacity</code></td><td><code>1</code></td><td>Opacity from 0 (transparent) to 1, for example to make it blink. A value out of range is clamped (below 0: 0, above 1: 1) with a warning in the console.</td></tr>
     <tr><td><code>angle</code></td><td><code>0</code></td><td>Rotation in degrees, clockwise. See <a href="#rotation">Rotation</a>.</td></tr>
     <tr><td><code>origin</code></td><td><code>null</code></td><td>Point the sprite rotates around, <code>{x, y}</code> in pixels of the frame (before scaling). <code>null</code>: the center of the frame.</td></tr>
     <tr><td><code>currentAnimation</code></td><td>–</td><td>Name of the animation to play, for an animated sprite. See <a href="#animation">Animation</a>.</td></tr>
@@ -520,6 +520,108 @@ mainLoop();
 </script>
   </div>
 
+  <h2 id="following-a-path">Following a path</h2>
+  <p><code>entity.followPath(path, { speed, onArrive })</code> makes an entity walk along a way: the center of its hitbox goes from point to point at <code>speed</code> pixels per frame. The way usually comes from <a href="tileMap.html#pathfinding"><code>map.findPath()</code></a>, but any array of points <code>{x, y}</code> of the world works (a patrol, a way drawn by the player…). Once the last point is reached, the way is dropped and <code>onArrive(entity)</code> is called.</p>
+  <p><code>speed</code> is a number, or a function <code>(entity) =&gt; speed</code> called on each update: one set of options then serves entities of different speeds (an assign <code>speed</code>, see <code>Entity.create(options, assigns)</code>), and a change of the speed during the game (a slowing potion) applies at once. While the function gives no number above 0, the entity does not move.</p>
+  <pre><code class="language-js">
+enemy.followPath(map.findPath(enemy, player), { speed: 2, onArrive: (e) => e.attack() });
+
+enemy.followPath(null);   // or enemy.stopPath(): stops where it is, onArrive is not called
+
+// The speed of each enemy, read on each update
+enemy.followPath(map.findPath(enemy, player), { speed: (e) => e.speed });
+  </code></pre>
+  <ul>
+    <li>While it follows a way, the moves of <code>velocity</code> are replaced. The <a href="#gravity">gravity</a> still applies and the obstacles still stop the entity: check <code>blocked</code>, or ask for a new way.</li>
+    <li>A way is computed once: to chase a moving target, ask for a new one every few frames, not on every frame.</li>
+    <li><code>followedPath</code> returns the points left to walk (a copy), <code>null</code> when the entity follows no way.</li>
+    <li>An <a href="#anchoring">anchored</a> entity ignores its way while it follows its parent. A <a href="#cloning">clone</a> does not follow the way of the original.</li>
+  </ul>
+  <p><code>pathDirection</code> is the direction of the walk, a unit vector <code>{x, y}</code> toward the point the entity aimed at during its last update, to choose the animation. It stays the same when an obstacle stops the entity, and is <code>null</code> when it follows no way (arrived, stopped, or before its first update):</p>
+  <pre><code class="language-js">
+const d = enemy.pathDirection;
+if (d) enemy.currentAnimation = Math.abs(d.x) > Math.abs(d.y) ? (d.x > 0 ? "right" : "left") : (d.y > 0 ? "down" : "up");
+else enemy.currentAnimation = "idle";
+  </code></pre>
+
+  <h2>Try it: following a path</h2>
+  <p>The yellow square follows the mouse, sliding along the walls. The red one chases it: it asks for a new way every 15 frames and walks it. Its eye shows <code>pathDirection</code>.</p>
+  <div class="demo" data-title="Chasing with followPath" data-width="1000" data-height="500">
+<script type="text/plain">
+import { Camera, Sprite, Scene, Entity, TileMap } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
+
+const canvas = document.querySelector("#gameCanvas");
+const cam = Camera.create({ canvas, position: { x: 0, y: 0 }, dimensions: { width: 1000, height: 500 }, backgroundColor: "#000" });
+
+// Tiles of 16 x 16: 0 floor, 1 wall (elevation 1)
+const tileset = Sprite.create({ dimensions: { width: 32, height: 16 }, tiles: { width: 16, height: 16, elevations: { 1: 1 } } });
+tileset.ctx.fillStyle = "#3a5a40"; tileset.ctx.fillRect(0, 0, 16, 16);
+tileset.ctx.fillStyle = "#adb5bd"; tileset.ctx.fillRect(16, 0, 16, 16);
+
+const map = TileMap.create({ tileset, columns: 31, rows: 15, scale: 2 });
+map.fill(0);
+[[4, 2, 1, 8], [4, 2, 6, 1], [9, 6, 1, 9], [14, 0, 1, 6], [14, 9, 6, 1], [19, 3, 1, 7], [24, 5, 1, 10], [24, 5, 4, 1]]
+  .forEach(([column, row, columns, rows]) => map.fill(1, { column, row, columns, rows }));
+
+const square = (color) => { const s = Sprite.create({ dimensions: { width: 20, height: 20 } }); s.ctx.fillStyle = color; s.ctx.fillRect(0, 0, 20, 20); return s; };
+const player = Entity.create({ sprite: square("#ffd166"), position: { x: 840, y: 60 }, physic: true, blockedAt: 1 });
+let frames = 0;
+const chaser = Entity.create({
+  sprite: square("#ef476f"), position: { x: 40, y: 420 }, physic: true, blockedAt: 1,
+  onUpdate: (chaser) => {
+    if (frames++ % 15 === 0) chaser.followPath(map.findPath(chaser, player), { speed: 2 });
+  }
+});
+
+const scene = Scene.create();
+scene.add(map);
+scene.add(player, 1);
+scene.add(chaser, 1);
+
+cam.onUpdate = () => {
+  if (!cam.isMouseOver) { player.velocity = { x: 0, y: 0 }; return; }
+  const mouse = cam.cameraMousePosition;
+  const dx = mouse.x - (player.position.x + 10), dy = mouse.y - (player.position.y + 10);
+  player.velocity = { x: Math.sign(dx) * Math.min(2.5, Math.abs(dx)), y: Math.sign(dy) * Math.min(2.5, Math.abs(dy)) };
+};
+
+// The eye of the chaser, looking where it walks
+cam.postProcess = (camera) => {
+  const d = chaser.pathDirection;
+  if (!d) return;
+  const ctx = camera.cameraCtx, x = chaser.position.x + 10 + d.x * 6, y = chaser.position.y + 10 + d.y * 6;
+  ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#000"; ctx.beginPath(); ctx.arc(x + d.x * 2, y + d.y * 2, 2, 0, Math.PI * 2); ctx.fill();
+};
+
+function mainLoop() {
+  cam.clear();
+  scene.draw(cam);
+  cam.flipBuffer();
+  requestAnimationFrame(mainLoop);
+}
+mainLoop();
+</script>
+  </div>
+
+  <h2 id="following-a-field">Following a flow field</h2>
+  <p><code>entity.followField(field, { speed, onArrive })</code> makes an entity chase the target of a <a href="tileMap.html#flow-field">flow field</a>: the same field serves a whole horde. The center of its hitbox goes toward the farthest of the next cells it can reach in a straight line (its hitbox does not catch the corners), at <code>speed</code> pixels per frame, a number or a function as with <code>followPath()</code>.</p>
+  <pre><code class="language-js">
+const field = map.flowField(player);
+for (const enemy of scene.getGroup("enemies"))
+  enemy.followField(field, { speed: (e) => e.speed, onArrive: (e) => e.attack() });
+
+enemy.followField(null);   // or enemy.stopPath()
+  </code></pre>
+  <ul>
+    <li>The entity keeps chasing the target as it moves, until <code>stopPath()</code>: the field follows an entity target by itself. <code>onArrive(entity)</code> is called each time the entity reaches the target point, not again while it stays there.</li>
+    <li>When the target collides with the entity first (both block each other), the target point is never reached: use <a href="#collisions"><code>onCollision</code></a> instead of <code>onArrive</code>.</li>
+    <li>The entity does not move while no way leads to the target, and goes on once one opens.</li>
+    <li>As with <code>followPath()</code>, the moves of <code>velocity</code> are replaced, the gravity and the obstacles still apply, and <code>pathDirection</code> gives the direction of the walk (<code>null</code> on the target or without a way). <code>followedPath</code> stays <code>null</code>: there is no list of points.</li>
+    <li>Give the field the <code>blockedAt</code> and <code>plane</code> of the entities that follow it, and their <code>size</code> when they are bigger than a cell: a warning tells when they differ.</li>
+  </ul>
+  <p>See the demo <a href="tileMap.html#flow-field">Flow field: a horde</a>.</p>
+
   <h2>Methods</h2>
   <table>
     <tr><th>Method</th><th>Description</th></tr>
@@ -536,6 +638,9 @@ mainLoop();
     <tr><td><code>assign(objects, { overwrite = false })</code></td><td>Copies the properties of the given objects onto the entity.</td></tr>
     <tr><td><code>jump(force)</code></td><td>Throws the entity against its gravity: <code>fallSpeed</code> becomes <code>-force</code>. See <a href="#gravity">Gravity</a>.</td></tr>
     <tr><td><code>dropThrough()</code></td><td>Goes down through the one-way platforms the entity stands on: they stop blocking it until it no longer touches them. Returns <code>true</code> when it touches one. See <a href="#one-way">One-way platforms</a>.</td></tr>
+    <tr><td><code>followPath(path, { speed = 1, onArrive })</code></td><td>Walks along an array of points <code>{x, y}</code>, usually from <a href="tileMap.html#pathfinding"><code>map.findPath()</code></a>. <code>speed</code>: a number or a function <code>(entity) =&gt; speed</code>. <code>null</code> stops. See <a href="#following-a-path">Following a path</a>.</td></tr>
+    <tr><td><code>followField(field, { speed = 1, onArrive })</code></td><td>Chases the target of a <a href="tileMap.html#flow-field">flow field</a>. <code>null</code> stops. See <a href="#following-a-field">Following a flow field</a>.</td></tr>
+    <tr><td><code>stopPath()</code></td><td>Stops following the way or the flow field, without calling <code>onArrive</code>.</td></tr>
     <tr><td><code>restartAnimation()</code></td><td>Plays the current animation again from its first picture.</td></tr>
     <tr><td><code>resetAcceleration()</code></td><td>Restarts the <code>acceleration</code> ramp from zero.</td></tr>
     <tr><td><code>rotate(angle, { relative = true })</code></td><td>Turns the entity by <code>angle</code> degrees (clockwise), or sets its angle with <code>{ relative: false }</code>. See <a href="#rotation">Rotation</a>.</td></tr>
@@ -567,6 +672,8 @@ mainLoop();
     <tr><td><code>onUpdate</code></td><td>Behaviour callback <code>(entity)</code>, or <code>null</code>. See <a href="#behaviour">Behaviour</a>.</td></tr>
     <tr><td><code>group</code>, <code>collidesWith</code>, <code>onCollision</code></td><td>See <a href="#collisions">Collisions</a>. <code>collidesWith</code> returns a copy: assign a new array to change it.</td></tr>
     <tr><td><code>physics</code></td><td>Deprecated. The list of collisions registered with <code>addColisionWithEntity()</code>, as <code>{entity, onCollision}</code> objects.</td></tr>
+    <tr><td><code>followedPath</code></td><td>Read-only. Points left on the way followed (a copy), or <code>null</code> (also with <code>followField()</code>). See <a href="#following-a-path">Following a path</a>.</td></tr>
+    <tr><td><code>pathDirection</code></td><td>Read-only. Unit vector <code>{x, y}</code> of the walk along the way or the flow field during the last update, for the animations, or <code>null</code>.</td></tr>
     <tr><td><code>flippedX</code>, <code>flippedY</code></td><td>Booleans: mirror the entity horizontally or vertically.</td></tr>
     <tr><td><code>angle</code></td><td>Read-only. Rotation in degrees, clockwise, always between 0 (included) and 360 (excluded). Change it with <code>rotate()</code>.</td></tr>
     <tr><td><code>origin</code></td><td>Rotation point <code>{x, y}</code> in pixels of the frame, or <code>null</code> for the center.</td></tr>

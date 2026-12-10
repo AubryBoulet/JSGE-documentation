@@ -11,7 +11,7 @@
   <h1>Light engine (former API)</h1>
   <p><strong>Note.</strong> The lights are now objects of the scenes, and the night an option of the camera: see the <a href="light.html">Light</a> page. The API below still works.</p>
   <p class="lead">A basic mask-based lighting system, managed directly by the camera. It darkens the whole view, then cuts light-shaped holes in the darkness.</p>
-  <p>This is a lightweight effect: there is no shadow casting yet (a raycasting-based system is planned). The light engine uses several canvases, so keep the number of lights reasonable.</p>
+  <p>This is a lightweight effect: these lights do not cast shadows, they shine through the walls (the lights of the <a href="light.html#shadows">Light</a> page can). The light engine uses several canvases, so keep the number of lights reasonable.</p>
 
   <h2>Enabling lights</h2>
   <p>The light engine is created by the camera. <code>camera.initMaskLightEngine()</code> builds a mask the size of the camera and returns the engine. The camera then renders the lights on every frame, after the scene and before <code>postProcess</code>. The engine and light classes are not exported by <code>jsge.js</code>: you only use the objects returned by these calls.</p>

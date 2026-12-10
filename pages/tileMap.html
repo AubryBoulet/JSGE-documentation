@@ -49,7 +49,7 @@ scene.add(map);
     <tr><td><code>visible</code></td><td><code>true</code></td><td>Draw the layer.</td></tr>
     <tr><td><code>blocking</code></td><td><code>true</code></td><td>The tiles of the layer can stop entities (see <a href="#blocking">Blocking</a>). <code>false</code> for a layer nothing bumps into, such as roofs drawn over the player.</td></tr>
     <tr><td><code>plane</code></td><td><code>null</code></td><td>The tiles of the layer only stop the entities of this <a href="entity.html#planes">plane</a> (a bridge layer on plane 1, the water under it on plane 0). <code>null</code>: every plane.</td></tr>
-    <tr><td><code>opacity</code></td><td><code>1</code></td><td>From 0 (transparent) to 1.</td></tr>
+    <tr><td><code>opacity</code></td><td><code>1</code></td><td>From 0 (transparent) to 1. A value out of range is clamped (below 0: 0, above 1: 1) with a warning in the console.</td></tr>
     <tr><td><code>tiles</code></td><td>all empty</td><td>The tile numbers of the cells, row by row: <code>columns × rows</code> numbers.</td></tr>
   </table>
   <p><code>map.layer(nameOrIndex)</code> returns a layer, whose <code>name</code>, <code>tileset</code>, <code>visible</code>, <code>opacity</code>, <code>blocking</code> and <code>plane</code> can be changed. Its <code>tiles</code> getter returns a copy: change the cells with the methods of the map.</p>
@@ -65,6 +65,8 @@ scene.add(map);
     <tr><td><code>cellAt(x, y)</code></td><td>Cell <code>{column, row}</code> under a point of the world, <code>null</code> outside the map.</td></tr>
     <tr><td><code>cellRect(column, row)</code></td><td>Rectangle <code>{x, y, width, height}</code> of a cell in the world.</td></tr>
     <tr><td><code>elevationAt(column, row, plane)</code></td><td>Elevation of a cell: the highest elevation of its tiles in the blocking layers, 0 for an empty cell. With <code>plane</code>, only the layers that stop the entities of this plane.</td></tr>
+    <tr><td><code>findPath(from, to, { blockedAt, plane, diagonal, smooth, size, maxNodes })</code></td><td>Shortest way between two points (or entities) around the blocking cells: an array of points <code>{x, y}</code> of the world, or <code>null</code> when there is none. See <a href="#pathfinding">Pathfinding</a>.</td></tr>
+    <tr><td><code>flowField(target, { blockedAt, plane, diagonal })</code></td><td>Directions toward a target (a point or an entity) from every cell, for many entities chasing it: a <code>FlowField</code>. See <a href="#flow-field">Flow field</a>.</td></tr>
     <tr><td><code>resize(columns, rows)</code></td><td>Changes the size of the grid. Cells keep their place from the top-left corner, new cells are empty.</td></tr>
     <tr><td><code>addLayer(options, index)</code></td><td>Adds a layer (on top by default) and returns it.</td></tr>
     <tr><td><code>layer(layer)</code></td><td>Returns a layer.</td></tr>
@@ -86,6 +88,81 @@ scene.add(map);
 
   <h2 id="blocking">Blocking</h2>
   <p>The <code>elevations</code> of the <a href="sprite.html#tiles">tileset</a> give a height to its tiles: the floor stays at 0, a crate can be at 1, a wall at 3. The elevation of a cell is the highest one of its tiles in the layers whose <code>blocking</code> is <code>true</code>. An entity with <code>physic: true</code> cannot enter a cell whose elevation is greater than or equal to its <code>blockedAt</code>: see <a href="entity.html#blocking">Blocking</a>. Since the elevations belong to the tileset, a grass tile is declared once and every grass cell of every map follows. The <code>oneWay</code> of the tileset makes platforms the entities jump through from below: see <a href="entity.html#one-way">One-way platforms</a>.</p>
+
+  <h2 id="pathfinding">Pathfinding</h2>
+  <p><code>map.findPath(from, to, options)</code> finds the shortest way between two points of the map, going around the cells that would <a href="#blocking">block</a> an entity (an A* search on the cells). It returns the points <code>{x, y}</code> of the world to go through, the last one being <code>to</code> (the start point is not included), or <code>null</code> when <code>from</code> or <code>to</code> is outside the map, or when no way leads there. Give it to <a href="entity.html#following-a-path"><code>entity.followPath()</code></a> to make an entity walk it.</p>
+  <pre><code class="language-js">
+// An enemy chasing the player: from and to can be entities (the center of their hitbox)
+enemy.followPath(map.findPath(enemy, player), { speed: 2 });
+
+// Or two points of the world, with the options written out
+const path = map.findPath({ x: 40, y: 40 }, { x: 600, y: 320 }, { blockedAt: 1, diagonal: false });
+if (path === null) console.log("no way leads there");
+  </code></pre>
+  <p>When <code>from</code> is an entity, its <code>blockedAt</code>, its <code>plane</code> and the size of its hitbox are used: the way avoids exactly the cells that would stop it.</p>
+  <table>
+    <tr><th>Option</th><th>Default</th><th>Description</th></tr>
+    <tr><td><code>blockedAt</code></td><td>The <code>blockedAt</code> of the entity given as <code>from</code>, else <code>1</code></td><td>Cells whose <a href="#blocking">elevation</a> is at least <code>blockedAt</code> block the way. <code>null</code>: no cell blocks it.</td></tr>
+    <tr><td><code>plane</code></td><td>The <code>plane</code> of the entity, else <code>0</code></td><td>Only the layers that block the entities of this <a href="entity.html#planes">plane</a> count.</td></tr>
+    <tr><td><code>diagonal</code></td><td><code>true</code></td><td>Also move diagonally. A diagonal step never cuts the corner of a blocking cell. <code>false</code>: only along the rows and columns.</td></tr>
+    <tr><td><code>smooth</code></td><td><code>true</code></td><td>Removes the points that can be skipped in a straight line, for a natural way instead of a staircase. <code>false</code>: the way goes from cell center to cell center.</td></tr>
+    <tr><td><code>size</code></td><td>The hitbox of the entity, else <code>null</code> (a point)</td><td>Hitbox <code>{width, height}</code>: the way avoids the corridors too narrow for it (see <a href="#big-entities">Entities bigger than a cell</a>), and a corner skipped by the smoothing does not catch the entity.</td></tr>
+    <tr><td><code>maxNodes</code></td><td><code>null</code> (no limit)</td><td>Most cells explored before giving up and returning <code>null</code>, to keep the time of a search bounded on a large map.</td></tr>
+  </table>
+  <ul>
+    <li>A <a href="entity.html#one-way">one-way</a> tile is only entered from its open sides.</li>
+    <li>The cells blocking each <code>blockedAt</code> / <code>plane</code> are kept in a cache. The first search after a change of the layers (<code>fill()</code>, a layer option, a tileset…) reads the whole map again; <code>setTile()</code> only updates its cell. A target out of reach is found at once, without exploring the map.</li>
+    <li>The search sees the tiles only: the GameElements and the other entities are not avoided. Ask for a new way when the entity is <a href="entity.html#blocking">blocked</a>, or every few frames when the target moves.</li>
+  </ul>
+
+  <h3 id="big-entities">Entities bigger than a cell</h3>
+  <p>An entity whose hitbox is bigger than a cell (a 40 × 40 ogre on cells of 32 × 32) needs wider corridors. The search then goes over blocks of cells instead of cells: blocks of 2 × 2 cells for the ogre, the number of cells its hitbox needs in each direction (a 70 × 20 snake takes blocks of 3 × 1). A block is a place only when all its cells are free, and the way goes from block center to block center: through a corridor of one cell, an ogre finds no way, through a corridor of two, it passes.</p>
+  <pre><code class="language-js">
+map.findPath(ogre, player);                                             // the size of its hitbox, by itself
+map.findPath({ x: 40, y: 40 }, player, { size: { width: 40, height: 40 } });   // or given as an option
+  </code></pre>
+  <ul>
+    <li>When the entity does not fit centered on <code>to</code> (a target against a wall), the way ends at the closest place where it fits.</li>
+    <li>When the entity cannot reach the next point in a straight line from where it stands (off the center of its place, at a corner), the way starts with the center of its place.</li>
+    <li>Each size has its own blocks in the cache, built from the cells and kept up to date the same way.</li>
+  </ul>
+
+  <h2 id="flow-field">Flow field</h2>
+  <p>When many entities chase the same target, one <code>findPath()</code> each is wasted work. <code>map.flowField(target, options)</code> makes a single search starting from the target: every cell of the map gets its distance to the target and the next cell toward it. Reading it then costs a few microseconds per entity, whatever their number. Give it to <a href="entity.html#following-a-field"><code>entity.followField()</code></a> to make entities walk it.</p>
+  <pre><code class="language-js">
+// A horde chasing the player: one field for all of them, each one with its own speed (an assign)
+const field = map.flowField(player);
+for (const enemy of scene.getGroup("enemies")) enemy.followField(field, { speed: (e) => e.speed });
+
+// Or read it for your own moves
+const d = field.directionAt(x, y);        // unit vector {x, y}, or null
+const far = field.distanceAt(x, y);       // pixels along the cells, Infinity when out of reach
+  </code></pre>
+  <p>The <code>target</code> is a point <code>{x, y}</code> of the world or an entity (the center of its hitbox). An entity target is followed as it moves: the field is computed again only when the target changes cell, or when the blocking cells of the map change (the same cache as <code>findPath()</code>), at the moment the field is read. Between two cells, nothing is computed.</p>
+  <table>
+    <tr><th>Option</th><th>Default</th><th>Description</th></tr>
+    <tr><td><code>blockedAt</code></td><td><code>1</code></td><td>Cells whose <a href="#blocking">elevation</a> is at least <code>blockedAt</code> block the way. <code>null</code>: no cell blocks it.</td></tr>
+    <tr><td><code>plane</code></td><td><code>0</code></td><td>Only the layers that block the entities of this <a href="entity.html#planes">plane</a> count.</td></tr>
+    <tr><td><code>diagonal</code></td><td><code>true</code></td><td>Also move diagonally, never cutting the corner of a blocking cell. <code>false</code>: only along the rows and columns.</td></tr>
+    <tr><td><code>size</code></td><td><code>null</code> (entities no bigger than a cell)</td><td>Hitbox <code>{width, height}</code> of the entities that follow the field, when they are bigger than a cell: the ways avoid the corridors too narrow for them (see <a href="#big-entities">Entities bigger than a cell</a>).</td></tr>
+    <tr><td><code>maxDistance</code></td><td><code>null</code> (no limit)</td><td>Places farther from the target than this distance in pixels are left out: no direction, <code>Infinity</code> as distance. Their entities wait until the target comes closer. See below.</td></tr>
+  </table>
+  <table>
+    <tr><th>FlowField method</th><th>Description</th></tr>
+    <tr><td><code>directionAt(x, y)</code></td><td>Unit vector <code>{x, y}</code> to go from this point toward the target: toward the farthest of the next cells reachable in a straight line, then the target point itself. <code>null</code> out of the map, when no way leads to the target, or on the target.</td></tr>
+    <tr><td><code>distanceAt(x, y)</code></td><td>Distance in pixels to the target along the cells (cell center to cell center, <code>0</code> in the cell of the target), <code>Infinity</code> out of the map or out of reach. Handy to wake up the enemies near the player only.</td></tr>
+    <tr><td><code>update(target)</code></td><td>Changes the target (a point or an entity); without argument, only checks the current one. Returns <code>true</code> when the field was computed again. Not needed with an entity target.</td></tr>
+  </table>
+  <ul>
+    <li>The options are those of the entities that follow the field: the target's own <code>blockedAt</code> is not used. One field per kind of entity (walking, flying, big…); an entity blocked differently from its field, or bigger than its <code>size</code>, gets a warning.</li>
+    <li>One-way tiles and corners work as with <code>findPath()</code>. An entity standing inside a blocking cell still gets a way out.</li>
+    <li>Each computation explores every cell the target can be reached from: 1 to 2 times a <code>findPath()</code> crossing the map (with random walls: 200 × 200 cells 9 ms, 500 × 500 35 ms, 1000 × 1000 140 ms). On a very large map, a target changing cell often costs that time each time: use <code>maxDistance</code>.</li>
+    <li>As <code>findPath()</code>, it sees the tiles only: the other entities are not avoided.</li>
+  </ul>
+  <p><code>maxDistance</code> limits the field to the places near the target. Only the enemies close to the player chase him, the others wait where they are and set off as soon as he comes within reach, with nothing more to write. The distance is measured along the way, not in a straight line: an enemy behind a wall, close to the player but far around it, does not move. A computation then only goes over the cells within this distance, whatever the size of the map: about 0.5 ms for 400 px on cells of 10 px, on a map of 200 × 200 cells as on one of 2000 × 2000.</p>
+  <pre><code class="language-js">
+const field = map.flowField(player, { maxDistance: 400 });   // the enemies within 400 px of way chase the player
+  </code></pre>
 
   <h2 id="smoothing">Smoothing</h2>
   <p>When the browser smooths a tile drawn bigger than its image, the edge of the tile blends with the next tile of the tileset: thin lines appear between the tiles of the map. A map is therefore drawn with sharp pixels by default, whatever the camera does with the other objects. Set <code>smoothing: true</code> on the map for smoothed tiles (photos, painted tiles), and leave some <code>spacing</code> around the tiles of the tileset, filled with the edge pixels of each tile, to hide the lines. The camera <code>smoothing</code> option turns smoothing off for everything it draws, maps included.</p>
@@ -178,6 +255,159 @@ cam.onUpdate = () => {
   const mouse = cam.cameraMousePosition;
   const dx = mouse.x - (player.position.x + 10), dy = mouse.y - (player.position.y + 10);
   player.velocity = { x: Math.sign(dx) * Math.min(3, Math.abs(dx)), y: Math.sign(dy) * Math.min(3, Math.abs(dy)) };
+};
+
+function mainLoop() {
+  cam.clear();
+  scene.draw(cam);
+  cam.flipBuffer();
+  requestAnimationFrame(mainLoop);
+}
+mainLoop();
+</script>
+  </div>
+  <h2>Try it: pathfinding</h2>
+  <p>Click a cell: the square finds its way there around the walls and walks it. The dots are the points of the way, the line the part left to walk. The walled garden at the bottom right cannot be reached. Hold Shift while clicking for the raw way: no diagonal moves and no smoothing, from cell center to cell center.</p>
+  <div class="demo" data-title="Pathfinding" data-width="1000" data-height="500">
+<script type="text/plain">
+import { Camera, Sprite, Scene, Entity, TileMap } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
+
+const canvas = document.querySelector("#gameCanvas");
+const cam = Camera.create({ canvas, position: { x: 0, y: 0 }, dimensions: { width: 1000, height: 500 }, backgroundColor: "#000" });
+
+// Tiles of 16 x 16: 0 grass, 1 wall (elevation 1)
+const tileset = Sprite.create({ dimensions: { width: 32, height: 16 }, tiles: { width: 16, height: 16, elevations: { 1: 1 } } });
+const g = tileset.ctx;
+g.fillStyle = "#6a994e"; g.fillRect(0, 0, 16, 16);
+g.fillStyle = "#5c677d"; g.fillRect(16, 0, 16, 16);
+g.fillStyle = "#7d8597"; g.fillRect(17, 1, 14, 6); g.fillRect(17, 9, 14, 6);   // stones
+
+const map = TileMap.create({ tileset, columns: 31, rows: 15, scale: 2 });
+map.fill(0);
+const wall = (column, row, columns, rows) => map.fill(1, { column, row, columns, rows });
+wall(5, 0, 1, 10); wall(10, 5, 1, 10); wall(15, 0, 1, 7); wall(15, 9, 1, 6);
+wall(19, 3, 7, 1); wall(19, 3, 1, 6);
+wall(23, 9, 8, 1); wall(23, 9, 1, 6);   // the walled garden (closed)
+
+const square = Sprite.create({ dimensions: { width: 20, height: 20 } });
+square.ctx.fillStyle = "#ffd166"; square.ctx.fillRect(0, 0, 20, 20);
+const walker = Entity.create({ sprite: square, position: { x: 38, y: 38 }, physic: true, blockedAt: 1 });
+
+const scene = Scene.create();
+scene.add(map);
+scene.add(walker, 1);
+
+let message = "Click a cell", way = [];
+canvas.addEventListener("click", (event) => {
+  const target = cam.cameraMousePosition;
+  const path = map.findPath(walker, target, event.shiftKey ? { diagonal: false, smooth: false } : {});
+  if (path === null) { message = "No way leads there"; return; }
+  message = `${path.length} points`;
+  way = path;
+  walker.followPath(path, { speed: 3, onArrive: () => { message = "Arrived"; } });
+});
+
+// The way, drawn over the scene (no scrolling here: world and screen coordinates are the same)
+cam.postProcess = (camera) => {
+  const ctx = camera.cameraCtx;
+  ctx.fillStyle = "#ef476f";
+  way.forEach(({ x, y }) => { ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill(); });
+  const left = walker.followedPath;
+  if (left) {
+    const box = walker.hitBox;
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo((box.left + box.right) / 2, (box.top + box.bottom) / 2);
+    left.forEach(({ x, y }) => ctx.lineTo(x, y));
+    ctx.stroke();
+  }
+  ctx.font = "bold 18px monospace"; ctx.fillStyle = "#fff";
+  ctx.fillText(message, 12, 490);
+};
+
+function mainLoop() {
+  cam.clear();
+  scene.draw(cam);
+  cam.flipBuffer();
+  requestAnimationFrame(mainLoop);
+}
+mainLoop();
+</script>
+  </div>
+  <h2>Try it: flow field</h2>
+  <p>The yellow square follows the mouse. Forty red squares chase it through the same flow field, each one at its own speed, read from its assigns. The three big purple ones have their own field, made for their size: they cannot take the narrow passage of the top right and go around it. Click to show the arrows of the field (<code>directionAt</code> at the center of each cell); the number is <code>distanceAt</code> under the mouse.</p>
+  <div class="demo" data-title="Flow field: a horde" data-width="1000" data-height="500">
+<script type="text/plain">
+import { Camera, Sprite, Scene, Entity, TileMap } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
+
+const canvas = document.querySelector("#gameCanvas");
+const cam = Camera.create({ canvas, position: { x: 0, y: 0 }, dimensions: { width: 1000, height: 500 }, backgroundColor: "#000" });
+
+// Tiles of 20 x 20: 0 floor, 1 wall (elevation 1)
+const tileset = Sprite.create({ dimensions: { width: 40, height: 20 }, tiles: { width: 20, height: 20, elevations: { 1: 1 } } });
+tileset.ctx.fillStyle = "#2b2d42"; tileset.ctx.fillRect(0, 0, 20, 20);
+tileset.ctx.fillStyle = "#8d99ae"; tileset.ctx.fillRect(20, 0, 20, 20);
+
+const map = TileMap.create({ tileset, columns: 50, rows: 25 });
+map.fill(0);
+[[8, 0, 1, 17], [16, 8, 1, 17], [24, 0, 1, 10], [24, 14, 1, 11], [30, 5, 12, 1], [30, 5, 1, 9], [36, 12, 1, 13], [42, 12, 8, 1],
+  [43, 5, 7, 1]]   // the narrow passage: one free cell (column 42) between this wall and the one on its left
+  .forEach(([column, row, columns, rows]) => map.fill(1, { column, row, columns, rows }));
+
+const square = (color, size) => { const s = Sprite.create({ dimensions: { width: size, height: size } }); s.ctx.fillStyle = color; s.ctx.fillRect(0, 0, size, size); return s; };
+const player = Entity.create({ sprite: square("#ffd166", 16), position: { x: 900, y: 440 }, physic: true, blockedAt: 1 });
+
+const scene = Scene.create();
+scene.add(map);
+scene.add(player, 1);
+
+// One field for the whole horde, following the player as it moves
+const field = map.flowField(player);
+const red = square("#ef476f", 12);
+for (let i = 0; i < 40; i++) {
+  const enemy = Entity.create({ sprite: red, position: { x: 20 + (i % 5) * 24, y: 20 + Math.floor(i / 5) * 56 }, physic: true, blockedAt: 1 },
+    [{ speed: 0.6 + Math.random() * 1.6 }]);
+  enemy.followField(field, { speed: (e) => e.speed });
+  scene.add(enemy, 1);
+}
+
+// Big enemies (two cells wide): a field of their own, made for their size
+const bigField = map.flowField(player, { size: { width: 34, height: 34 } });
+const purple = square("#9d4edd", 34);
+for (let i = 0; i < 3; i++) {
+  const ogre = Entity.create({ sprite: purple, position: { x: 260 + i * 60, y: 40 }, physic: true, blockedAt: 1 }, [{ speed: 1 }]);
+  ogre.followField(bigField, { speed: (e) => e.speed });
+  scene.add(ogre, 1);
+}
+
+cam.onUpdate = () => {
+  if (!cam.isMouseOver) { player.velocity = { x: 0, y: 0 }; return; }
+  const mouse = cam.cameraMousePosition;
+  const dx = mouse.x - (player.position.x + 8), dy = mouse.y - (player.position.y + 8);
+  player.velocity = { x: Math.sign(dx) * Math.min(2.5, Math.abs(dx)), y: Math.sign(dy) * Math.min(2.5, Math.abs(dy)) };
+};
+
+let arrows = false;
+canvas.addEventListener("click", () => { arrows = !arrows; });
+cam.postProcess = (camera) => {
+  const ctx = camera.cameraCtx;
+  if (arrows) {
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.5)"; ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let column = 0; column < map.columns; column++) for (let row = 0; row < map.rows; row++) {
+      if (map.elevationAt(column, row) >= 1) continue;   // no arrow on the walls
+      const x = column * 20 + 10, y = row * 20 + 10, d = field.directionAt(x, y);
+      if (!d) continue;
+      ctx.moveTo(x - d.x * 6, y - d.y * 6); ctx.lineTo(x + d.x * 6, y + d.y * 6);
+      ctx.moveTo(x + d.x * 6, y + d.y * 6); ctx.lineTo(x + d.x * 2 - d.y * 3, y + d.y * 2 + d.x * 3);
+    }
+    ctx.stroke();
+  }
+  if (cam.isMouseOver) {
+    const mouse = cam.cameraMousePosition, distance = field.distanceAt(mouse.x, mouse.y);
+    ctx.font = "bold 16px monospace"; ctx.fillStyle = "#fff";
+    ctx.fillText(distance === Infinity ? "out of reach" : `${Math.round(distance)} px`, mouse.x + 12, mouse.y - 8);
+  }
 };
 
 function mainLoop() {

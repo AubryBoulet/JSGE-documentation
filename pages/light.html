@@ -10,7 +10,7 @@
 <main>
   <h1>Light</h1>
   <p class="lead">Night and lights: the camera covers the scene with a dark mask, each light of the scene cuts a circle or a cone in it, with a tint, a gradient and a soft edge. Lights are objects of their scene: anchored to an entity, made from a template, given a behaviour.</p>
-  <p>This is a mask-based lighting, without shadow casting yet: a light shines through the walls. Lights casting shadows (raycasting) are planned, as an option of the same lights.</p>
+  <p>By default a light shines through the walls. With <code>shadows: true</code>, the GameElements, the blocking cells of the tile maps and the entities with an elevation stop it and cast shadows: see <a href="#shadows">Shadows</a>.</p>
 
   <h2>Usage</h2>
   <pre><code class="language-js">
