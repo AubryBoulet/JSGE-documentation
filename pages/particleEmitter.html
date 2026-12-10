@@ -55,6 +55,7 @@ scene.add(fire, 1);       // drawn above z-order 0
     <tr><td><code>acceleration</code></td><td><code>{x:0, y:0}</code></td><td>Added to the velocity of each particle on every frame: gravity, wind…</td></tr>
     <tr><td><code>colorRange</code></td><td><code>{startColor:"#ffffff", endColor:"#000000"}</code></td><td>Each particle gets a random color between the two. Use hex (<code>"#ff4400"</code>) or <code>"rgb(255, 68, 0)"</code>. Color names such as <code>"blue"</code> are not supported.</td></tr>
     <tr><td><code>colorChangeRate</code></td><td><code>{r:0, g:0, b:0}</code></td><td>Amount added to each color channel on every frame (kept between 0 and 255), to make particles fade or change color.</td></tr>
+    <tr><td><code>tail</code></td><td><code>null</code></td><td>A trail behind each particle, through its last positions: <code>{length, width, fade}</code>, missing keys take their default. <code>null</code>: no trail. See <a href="#tail">Trails</a>.</td></tr>
     <tr><td><code>anchor</code></td><td><code>null</code></td><td>Follow an entity: <code>{to, offset, flip, rotate, destroyWithParent}</code>, the same as <code>attachTo()</code>. <code>null</code>: free. See <a href="#anchoring">Following an entity</a>.</td></tr>
     <tr><td><code>name</code></td><td><code>null</code></td><td>A name, used by <code>scene.get(name)</code>.</td></tr>
     <tr><td><code>isEmitting</code></td><td>–</td><td>Read-only boolean.</td></tr>
@@ -72,6 +73,25 @@ ship.onUpdate = (ship) => {
   exhaust.angleRange = { min: back - 10, max: back + 10 };
 };
   </code></pre>
+
+  <h2 id="tail">Trails</h2>
+  <p>With a <code>tail</code>, each particle draws a line through its last positions, from its center: sparks, comets, rain, magic. The line follows the real path of the particle, so it bends with the <code>acceleration</code> (gravity, wind), and it takes the color of its particle, changing with it.</p>
+  <table>
+    <tr><th>Option</th><th>Default</th><th>Description</th></tr>
+    <tr><td><code>length</code></td><td><code>8</code></td><td>Number of positions kept, one per frame (an integer, at least 1). A fast particle draws a longer trail for the same length.</td></tr>
+    <tr><td><code>width</code></td><td><code>null</code></td><td>Width of the line in pixels. <code>null</code>: the smallest side of the particles (<code>dimensions</code>).</td></tr>
+    <tr><td><code>fade</code></td><td><code>true</code></td><td>The trail gets thinner and more transparent to its end. <code>false</code>: the same width and color all along (cheaper: one line per particle instead of one per position).</td></tr>
+  </table>
+  <pre><code class="language-js">
+const sparks = ParticleEmitter.create({
+  dimensions: { width: 3, height: 3 },
+  acceleration: { x: 0, y: 0.12 },       // the trails bend as the sparks fall
+  tail: { length: 12 },                  // width: the particle size, fade: true
+});
+sparks.tail = { length: 6, fade: false }; // changed at any time
+sparks.tail = null;                       // no trail
+  </code></pre>
+  <p>A trail costs about one line per kept position and per particle: a long <code>length</code> on thousands of particles shows in the frame time. It is exported with the other options and copied by <code>clone()</code>.</p>
 
   <h2>Several bursts: clone the emitter</h2>
   <p>While an emitter is running, calling <code>startEmission()</code> again would restart it. For effects that can overlap (impacts, explosions), clone a template, add the clone to the scene, and remove it when it is done:</p>
@@ -113,6 +133,59 @@ canvas.addEventListener("click", () => {
 });
 
 function mainLoop() {
+  cam.clear();
+  scene.draw(cam);
+  cam.flipBuffer();
+  requestAnimationFrame(mainLoop);
+}
+mainLoop();
+</script>
+  </div>
+  <div class="demo" data-title="Trails: sparks and a fountain" data-width="1000" data-height="600">
+<script type="text/plain">
+import { Camera, Scene, ParticleEmitter } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
+
+const canvas = document.querySelector("#gameCanvas");
+const cam = Camera.create({ canvas, position: { x: 0, y: 0 }, dimensions: { width: 1000, height: 600 }, backgroundColor: "#0b132b" });
+const scene = Scene.create();
+
+// A fountain: the trails bend with the gravity
+const fountain = ParticleEmitter.create({
+  position: { x: 500, y: 560 },
+  dimensions: { width: 3, height: 3 },
+  colorRange: { startColor: "#48cae4", endColor: "#caf0f8" },
+  speed: { min: 6, max: 9 },
+  angleRange: { min: 250, max: 290 },       // up
+  direction: { x: 0, y: 0 },
+  acceleration: { x: 0, y: 0.15 },          // gravity
+  lifetime: { min: 1.5, max: 2.5 },
+  emissionRate: 40,
+  emissionDuration: 0,                      // forever
+  tail: { length: 10 }
+});
+fountain.startEmission();
+scene.add(fountain, 1);
+
+// Sparks following the mouse: thin trails that keep their width (fade: false)
+const sparks = ParticleEmitter.create({
+  dimensions: { width: 4, height: 4 },
+  colorRange: { startColor: "#ff4400", endColor: "#ffd60a" },
+  colorChangeRate: { r: 0, g: -3, b: 0 },   // the trail turns red with its particle
+  speed: { min: 1, max: 3 },
+  angleRange: { min: 0, max: 360 },
+  direction: { x: 0, y: 0 },
+  lifetime: { min: 0.3, max: 0.8 },
+  emissionRate: 60,
+  emissionDuration: 0,
+  tail: { length: 8, width: 2, fade: false },
+  position: { x: 200, y: 200 }
+});
+sparks.startEmission();
+scene.add(sparks, 2);
+
+function mainLoop() {
+  const mouse = cam.cameraMousePosition;
+  if (mouse) sparks.position = { x: mouse.x, y: mouse.y };
   cam.clear();
   scene.draw(cam);
   cam.flipBuffer();
