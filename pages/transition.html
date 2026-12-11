@@ -24,7 +24,7 @@ const id = Transition.create({
   onEnd: () => console.log("arrived")
 });
   </code></pre>
-  <p>Transitions run on their own animation loop, independently from cameras. The loop sleeps when no transition is running.</p>
+  <p>Transitions follow the game clock (see <a href="time.html">Time</a>): they are updated at the start of each frame of the cameras and count the game time, so they stop while the game is paused (<code>Time.pause()</code>) and slow down with it. A transition with no delay gets its initial value at once, in <code>create()</code>. Give <code>realTime: true</code> to a transition that must run during the pause, e.g. the fade of a pause menu.</p>
 
   <h2>Options</h2>
   <table>
@@ -36,12 +36,13 @@ const id = Transition.create({
     <tr><td><code>delay</code></td><td><code>0</code></td><td>In seconds, before the transition starts.</td></tr>
     <tr><td><code>onUpdate</code></td><td>none</td><td>Called with the current value on every frame.</td></tr>
     <tr><td><code>onEnd</code></td><td>none</td><td>Called once, when the transition is over.</td></tr>
+    <tr><td><code>realTime</code></td><td><code>false</code></td><td>Counts the real time instead of the game time: the transition runs while the game is paused. It is still updated by the frames of the cameras.</td></tr>
   </table>
 
   <h2>Static methods</h2>
   <table>
     <tr><th>Method</th><th>Description</th></tr>
-    <tr><td><code>Transition.create(options)</code></td><td>Starts a transition and returns its id. An unknown easing name throws an error.</td></tr>
+    <tr><td><code>Transition.create(options)</code></td><td>Starts a transition and returns its id. An unknown easing name, a <code>from</code> / <code>to</code> that is not a number, a negative <code>duration</code> / <code>delay</code> throw an error.</td></tr>
     <tr><td><code>Transition.delete(id)</code></td><td>Cancels one transition.</td></tr>
     <tr><td><code>Transition.clear()</code></td><td>Cancels every transition.</td></tr>
     <tr><td><code>Transition.reset(id)</code></td><td>Restarts a transition from the beginning (the delay applies again).</td></tr>

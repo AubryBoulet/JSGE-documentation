@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Time – JSGE Documentation</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+  <h1>Time</h1>
+  <p class="lead">The game clock: the time of the game, its timers and its pause. Everything in the engine follows it, so pausing the game is one line.</p>
+
+  <h2>Usage</h2>
+  <pre><code class="language-js">
+import { Time } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
+
+Time.after(2, () => door.open());              // once, after 2 seconds of game time
+const id = Time.every(0.5, () => spawnEnemy()); // every half second
+Time.cancel(id);                               // stops it
+
+Time.pause();      // the game stops, its frames are still drawn
+Time.resume();
+player.position.x += 120 * Time.delta;         // 120 pixels a second
+  </code></pre>
+  <p><code>Time</code> is a static class: there is nothing to create. The clock moves when a camera starts a frame (<code>flipBuffer()</code>), by the duration of one frame of that camera (<code>1 / targetFPS</code>), not by the real time. Like the physics and the animations, which count frames, a game that cannot keep up slows down as a whole instead of jumping, and the time stops while the browser tab is hidden. With several cameras, the clock moves once per display frame.</p>
+
+  <h2>Properties</h2>
+  <table>
+    <tr><th>Property</th><th>Description</th></tr>
+    <tr><td><code>Time.now</code></td><td>Read only. Game time in seconds since the start. Stops while paused.</td></tr>
+    <tr><td><code>Time.delta</code></td><td>Read only. Game time added by the current frame, in seconds (<code>1 / 60</code> at 60 FPS). <code>0</code> while paused.</td></tr>
+    <tr><td><code>Time.frame</code></td><td>Read only. Number of game frames since the start, not counted while paused.</td></tr>
+    <tr><td><code>Time.paused</code></td><td><code>true</code> while the game is paused. Can be set (a boolean, else an error is thrown): <code>Time.paused = !Time.paused</code>.</td></tr>
+  </table>
+
+  <h2>Methods</h2>
+  <table>
+    <tr><th>Method</th><th>Description</th></tr>
+    <tr><td><code>Time.after(seconds, fn)</code></td><td>Calls <code>fn()</code> once, after <code>seconds</code> (≥ 0) of game time. Returns the id of the timer.</td></tr>
+    <tr><td><code>Time.every(seconds, fn)</code></td><td>Calls <code>fn()</code> every <code>seconds</code> (&gt; 0) of game time, the first time after one interval. Returns the id of the timer.</td></tr>
+    <tr><td><code>Time.cancel(id)</code></td><td>Stops a timer. Returns <code>true</code> if it was running.</td></tr>
+    <tr><td><code>Time.pause()</code></td><td>Pauses the game. See <a href="#pause">Pause</a>.</td></tr>
+    <tr><td><code>Time.resume()</code></td><td>Ends the pause.</td></tr>
+  </table>
+  <p>An invalid delay or a callback that is not a function throws an error. The timers are checked at the start of each frame, before the <code>onUpdate</code> of the cameras: a timer is precise to one frame. When several timers are due in the same frame, they are called in the order of their due time. A timer can create or cancel timers; a timer that throws an error is not called again. Prefer <code>Time.after</code> to <code>setTimeout</code>: it follows the game, its pause and its slowdowns.</p>
+
+  <h2 id="pause">Pause</h2>
+  <p>While the game is paused, its frames go on: everything is drawn where it is, but stops moving.</p>
+  <table>
+    <tr><th>Stops</th><th>Goes on</th></tr>
+    <tr>
+      <td>The clock (<code>Time.now</code>, <code>Time.frame</code>), the timers, the <a href="transition.html">transitions</a>; the <code>onUpdate</code> of the scenes and of their objects, the physics, the collisions and the animations of the entities, the particles, the text effects, the scrolling of a camera background.</td>
+      <td>The drawing, the <code>onUpdate</code> and the <code>postProcess</code> of the cameras (to resume on a key), the inputs, the mouse on the buttons and text areas (a <i>Resume</i> button), the <a href="sound.html">sounds</a>, the transitions created with <code>realTime: true</code>, the scenes whose <code>pauseMode</code> is <code>"always"</code>.</td>
+    </tr>
+  </table>
+  <p>A scene chooses with its <code>pauseMode</code> option (see <a href="scene.html#options">Scene</a>): <code>"pause"</code> (default) its objects stop, <code>"always"</code> they keep running, e.g. a pause menu drawn over the game in the same camera. In such a scene, remember that <code>Time.delta</code> is <code>0</code> during the pause: count frames or use a <code>realTime</code> transition there. Pause the sounds yourself if needed: <code>Sound.pauseAll()</code> / <code>Sound.resumeAll()</code> (see <a href="sound.html">Sound</a>).</p>
+  <pre><code class="language-js">
+const game = Scene.create({ name: "game" });                       // stops with the game
+const menu = Scene.create({ name: "menu", pauseMode: "always" });  // keeps running
+
+cam.onUpdate = () => {                                             // runs while paused
+  if (Input.wasPressed("pause")) Time.paused = !Time.paused;
+};
+  </code></pre>
+
+  <h2>Try it</h2>
+  <p>Click the canvas (or press <kbd>P</kbd>) to pause and resume. The ball, the square of the transition and the counter of <code>Time.every</code> are in a scene that pauses; the spinner is in a scene with <code>pauseMode: "always"</code>.</p>
+  <div class="demo" data-title="Pause and timers" data-width="800" data-height="400">
+<script type="text/plain">
+import { Camera, Sprite, Scene, GameElement, Transition, Time } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
+
+const canvas = document.querySelector("#gameCanvas");
+const cam = Camera.create({ canvas, position: { x: 0, y: 0 }, dimensions: { width: 800, height: 400 }, backgroundColor: "#1b1b2f" });
+const square = (size, color) => {
+  const sprite = Sprite.create({ dimensions: { width: size, height: size } });
+  sprite.ctx.fillStyle = color;
+  sprite.ctx.fillRect(0, 0, size, size);
+  return sprite;
+};
+
+// The game: stops while paused
+const game = Scene.create({ name: "game" });
+const ball = GameElement.create({ sprite: square(40, "#e63946"), position: { x: 0, y: 80 },
+  onUpdate: (el) => {                        // pixels a second, with the game time
+    el.position.x += el.speed * Time.delta;
+    if (el.position.x < 0 || el.position.x > 760) el.speed = -el.speed;
+  } }, [{ speed: 300 }]);
+const slider = GameElement.create({ sprite: square(40, "#2a9d8f"), position: { x: 0, y: 180 } });
+game.add(ball);
+game.add(slider);
+const slide = (from, to) => Transition.create({ from, to, duration: 1.5, timing: "easeInOutQuad",
+  onUpdate: (x) => { slider.position.x = x; }, onEnd: () => slide(to, from) });
+slide(0, 760);
+let seconds = 0;
+Time.every(1, () => seconds++);
+
+// The menu: pauseMode "always", keeps running
+const menu = Scene.create({ name: "menu", pauseMode: "always" });
+const spinner = GameElement.create({ sprite: square(40, "#e9c46a"), position: { x: 380, y: 290 },
+  onUpdate: (el) => el.rotate(4) });        // per frame: Time.delta is 0 while paused
+menu.add(spinner);
+
+const toggle = () => { Time.paused = !Time.paused; };
+canvas.addEventListener("click", toggle);
+addEventListener("keydown", (e) => { if (e.code === "KeyP") toggle(); });
+
+cam.postProcess = (camera) => {
+  const ctx = camera.cameraCtx;
+  ctx.fillStyle = "white";
+  ctx.font = "18px sans-serif";
+  ctx.fillText(`Time.now ${Time.now.toFixed(2)} s   Time.frame ${Time.frame}   every(1): ${seconds}`, 20, 30);
+  ctx.fillText(Time.paused ? "PAUSED (click or P)" : "Click or P to pause", 20, 380);
+};
+
+function mainLoop() {
+  cam.clear();
+  game.draw(cam);
+  menu.draw(cam);
+  cam.flipBuffer();
+  requestAnimationFrame(mainLoop);
+}
+mainLoop();
+</script>
+  </div>
+</main>
+<script src="../assets/nav.js"></script>
+<script src="../assets/highlight.js"></script>
+<script src="../assets/demo.js"></script>
+</body>
+</html>
