@@ -100,10 +100,10 @@ button.hoverStyle = { color: "black" };   // "Play" turns black on hover, "now" 
   </table>
 
   <h2>Creating a custom gadget</h2>
-  <p>Gadget is not exported by <code>jsge.js</code>. Import it from its file, with the same base URL as the engine so that both share one copy of the code. Extend it with <code>extends Gadget</code>: the constructor takes <code>{ position, dimensions, value }</code> (an empty <code>value</code> means no text). Gadget handles the drawing, the hit testing and the events; your class adds its own state and reacts to it through the public properties.</p>
+  <p>Import Gadget from <code>jsge.js</code>, like the other classes, and extend it with <code>extends Gadget</code>: the constructor takes <code>{ position, dimensions, value }</code> (an empty <code>value</code> means no text). Gadget handles the drawing, the hit testing and the events; your class adds its own state and reacts to it through the public properties.</p>
   <p>The example below is a toggle switch. Its normal style depends on its state, so the hover and pressed overrides, which only touch the border, work in both states.</p>
   <pre><code class="language-js">
-import { Gadget } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/classes/gadget.js";
+import { Gadget } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
 
 class Toggle extends Gadget {
   #label;
@@ -142,8 +142,7 @@ class Toggle extends Gadget {
   <p>Two instances of the toggle above. Hover and press them to see the style layers, and click to switch.</p>
   <div class="demo" data-title="A custom Toggle gadget" data-width="1000" data-height="280">
 <script type="text/plain">
-import { Camera, Scene } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
-import { Gadget } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/classes/gadget.js";
+import { Camera, Scene, Gadget } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
 
 class Toggle extends Gadget {
   #label;

@@ -34,8 +34,10 @@ const cam = Camera.create({
     <tr><td><code>backgroundImageFillStyle</code></td><td><code>"fill"</code></td><td><code>"fill"</code> stretches the image to the camera size, <code>"imageSize"</code> keeps its own size.</td></tr>
     <tr><td><code>backgroundImageLoop</code></td><td><code>false</code></td><td>Repeat the image as a tiled pattern covering the whole camera.</td></tr>
     <tr><td><code>backgroundImageVelocity</code></td><td>–</td><td><code>{x, y}</code>: pixels the background image moves on each new frame.</td></tr>
+    <tr><td><code>backgroundImageZoom</code></td><td><code>false</code></td><td>The background image is zoomed with the world, around the center of the camera. See <a href="#zoom">Zoom</a>.</td></tr>
     <tr><td><code>targetFPS</code></td><td><code>60</code></td><td>Frames per second the camera tries to stabilize on. A child camera always uses the value of its parent. The game keeps this rate on every screen: on a screen refreshed faster, or at a rate that is not a multiple of it (75 Hz, 144 Hz…), some refreshes are skipped so the game runs at the same speed. After a pause (hidden tab), the missed frames are not caught up.</td></tr>
     <tr><td><code>smoothing</code></td><td><code>true</code></td><td>Smooth the images drawn scaled or rotated. <code>false</code> keeps sharp pixels, for pixel art. A child camera takes the value of its parent unless given. A <a href="tileMap.html">TileMap</a> is only smoothed when its own <code>smoothing</code> is <code>true</code> too.</td></tr>
+    <tr><td><code>zoom</code></td><td><code>1</code></td><td>Scale of the world, a number above 0: <code>2</code> shows it twice bigger. See <a href="#zoom">Zoom</a>.</td></tr>
     <tr><td><code>light</code></td><td><code>null</code></td><td>The night: <code>{color, zOrder}</code>, the <a href="light.html">lights</a> of the scenes are cut in it. See <a href="#lighting">Lighting</a>.</td></tr>
     <tr><td><code>touchControls</code></td><td><code>null</code></td><td>Touch buttons and sticks drawn over the camera: <code>{visible, opacity, controls}</code>. See <a href="input.html#touch">Input, touch controls</a>.</td></tr>
     <tr><td><code>onUpdate</code>, <code>postProcess</code>, <code>onMouseMove</code></td><td>–</td><td>Callbacks, see <a href="#properties">Properties and callbacks</a>. They can also be assigned later.</td></tr>
@@ -62,9 +64,16 @@ mainLoop();
     <tr><td><code>flipBuffer()</code></td><td>Renders the queued elements. Returns <code>true</code> if a frame was rendered.</td></tr>
     <tr><td><code>scrollX(value, mode = "relative")</code></td><td>Scrolls the view horizontally. <code>mode</code> is <code>"relative"</code> (add <code>value</code> to the current scroll) or <code>"absolute"</code> (set it). See <a href="#scrolling">Scrolling</a>.</td></tr>
     <tr><td><code>scrollY(value, mode = "relative")</code></td><td>Same, vertically.</td></tr>
-    <tr><td><code>worldToScreen(point)</code></td><td>Converts a point <code>{x, y}</code> of the world to its position in pixels of the camera (scrolling removed). Returns a new <code>{x, y}</code>. See <a href="#screen-space">Screen space</a>.</td></tr>
+    <tr><td><code>worldToScreen(point)</code></td><td>Converts a point <code>{x, y}</code> of the world to its position in pixels of the camera (scrolling and zoom counted). Returns a new <code>{x, y}</code>. See <a href="#screen-space">Screen space</a>.</td></tr>
     <tr><td><code>screenToWorld(point)</code></td><td>The opposite: a position in pixels of the camera to the point of the world seen there.</td></tr>
+    <tr><td><code>zoomAt(zoom, point)</code></td><td>Changes the zoom keeping a point <code>{x, y}</code> of the world at its place in the camera (zoom under the mouse). See <a href="#zoom">Zoom</a>.</td></tr>
+    <tr><td><code>centerOn(point)</code></td><td>Scrolls the camera so that a point <code>{x, y}</code> of the world is at its center, the zoom counted.</td></tr>
     <tr><td><code>follow(entity, options)</code></td><td>Scrolls the camera on every frame to keep an entity in view, <code>null</code> to stop. See <a href="#follow">Following an entity</a>.</td></tr>
+    <tr><td><code>shake({ intensity, duration })</code></td><td>Shakes the picture of the world. See <a href="#effects">Effects</a>.</td></tr>
+    <tr><td><code>stopShake()</code></td><td>Stops the shake at once.</td></tr>
+    <tr><td><code>fadeOut({ duration, color, onEnd })</code></td><td>Covers the camera with a color little by little; it stays covered. Returns a Promise. See <a href="#effects">Effects</a>.</td></tr>
+    <tr><td><code>fadeIn({ duration, color, onEnd })</code></td><td>Uncovers the camera little by little. Returns a Promise.</td></tr>
+    <tr><td><code>flash({ duration, color, opacity })</code></td><td>A flash of color fading out by itself.</td></tr>
     <tr><td><code>moveCamera(position, mode = "relative")</code></td><td>Moves the camera and its content on the canvas. <code>mode</code> is <code>"relative"</code> (add the offset) or <code>"absolute"</code>. It is not a scrolling solution: use <code>scrollX()</code> / <code>scrollY()</code>.</td></tr>
     <tr><td><code>drawCameraBorder(color)</code></td><td>Draws the outline of the camera directly on the canvas, handy to debug a camera layout. Call it after the <code>flipBuffer()</code> of the camera (of the parent camera for a child camera), otherwise the camera image covers it.</td></tr>
     <tr><td><code>initMaskLightEngine()</code></td><td>Enables lighting on this camera and returns the <a href="maskLightEngine.html">light engine</a>.</td></tr>
@@ -79,7 +88,11 @@ mainLoop();
     <tr><td><code>position</code>, <code>dimensions</code></td><td>Position on the canvas and size of the camera. For a child camera, <code>position</code> is relative to its parent.</td></tr>
     <tr><td><code>canvasPosition</code></td><td>Read-only <code>{x, y}</code>: position of the camera on the canvas. Same as <code>position</code> for a main camera; for a child camera, the positions of its parents are added.</td></tr>
     <tr><td><code>scroll</code></td><td>Read-only <code>{x, y}</code>: the current scrolling, changed with <code>scrollX()</code> / <code>scrollY()</code> or <code>follow()</code>.</td></tr>
+    <tr><td><code>zoom</code></td><td>Scale of the world (number above 0). Changing it keeps the center of the view in place. See <a href="#zoom">Zoom</a>.</td></tr>
+    <tr><td><code>backgroundImageZoom</code></td><td>Boolean: the background image is zoomed with the world.</td></tr>
     <tr><td><code>following</code></td><td>Read-only: <code>{entity, deadZone, lerp, bounds}</code> of the followed entity, or <code>null</code>.</td></tr>
+    <tr><td><code>shaking</code>, <code>fading</code></td><td>Read-only booleans: a shake, a fade is running.</td></tr>
+    <tr><td><code>fadeOpacity</code></td><td>Read-only: opacity of the color left by the fades, from 0 (uncovered) to 1 (covered).</td></tr>
     <tr><td><code>canvas</code>, <code>ctx</code></td><td>The target canvas and its 2D context.</td></tr>
     <tr><td><code>cameraCanvas</code>, <code>cameraCtx</code></td><td>The camera’s own offscreen canvas and context, where the frame is composed. Use <code>cameraCtx</code> for custom drawing.</td></tr>
     <tr><td><code>backgroundColor</code></td><td>Background color.</td></tr>
@@ -95,7 +108,7 @@ mainLoop();
     <tr><td><code>postProcess</code></td><td>Function called with the camera after everything is drawn, before the frame reaches the canvas. Anything drawn on <code>cameraCtx</code> there ends up on top of the scene: HUD, filters…</td></tr>
     <tr><td><code>onMouseMove</code></td><td>Function called with <code>cameraMousePosition</code> when the mouse moves over the camera.</td></tr>
     <tr><td><code>cameraMousePosition</code></td><td>Read-only <code>{x, y}</code>: the last mouse position over the camera, relative to it (screen coordinates, scrolling ignored). It keeps its last value when the mouse leaves the camera, so check <code>isMouseOver</code> first.</td></tr>
-    <tr><td><code>worldMousePosition</code></td><td>Read-only <code>{x, y}</code>: the same position in world coordinates, i.e. <code>cameraMousePosition</code> plus <code>scroll</code>. Use it to interact with the elements of the scene.</td></tr>
+    <tr><td><code>worldMousePosition</code></td><td>Read-only <code>{x, y}</code>: the same position in world coordinates, i.e. <code>cameraMousePosition</code> divided by the <code>zoom</code>, plus <code>scroll</code>. Use it to interact with the elements of the scene.</td></tr>
     <tr><td><code>isMouseOver</code></td><td>Read-only boolean: <code>true</code> while the mouse is over the camera.</td></tr>
     <tr><td><code>name</code></td><td>Name of the camera (string or <code>null</code>).</td></tr>
     <tr><td><code>Camera.cameras</code></td><td>Static: every camera created so far, minus the ones removed with <code>deleteCamera()</code>.</td></tr>
@@ -107,7 +120,7 @@ mainLoop();
   <pre><code class="language-js">
 cam.scrollX(4);                     // move the view 4 pixels to the right
 cam.scrollY(0, "absolute");         // back to the top
-cam.scrollX(player.position.x - cam.dimensions.width / 2, "absolute");   // center the player (see follow() to do it every frame)
+cam.centerOn(player.position);      // the player at the center (see follow() to do it every frame)
   </code></pre>
   <table>
     <tr><th>Affected by scrolling</th><th>Not affected</th></tr>
@@ -172,6 +185,175 @@ cam.follow(player, {
     <li><code>scrollX()</code> / <code>scrollY()</code> still work, but the next frame follows the entity again.</li>
     <li>In a <a href="project.html">Project</a>, the camera is exported with the name of the followed entity, which must have a <code>name</code>. After <code>project.goTo(scene, { reset: true })</code>, the camera follows the new copy of the entity.</li>
   </ul>
+
+  <h2 id="zoom">Zoom</h2>
+  <p>The <code>zoom</code> of a camera scales the world: at <code>2</code> it is drawn twice bigger, so the camera shows half of its width and half of its height; at <code>0.5</code> it shows twice more. <code>scroll</code> is still the top left point of the world seen.</p>
+  <pre><code class="language-js">
+const cam = Camera.create({ canvas, dimensions: { width: 800, height: 450 }, zoom: 2, smoothing: false });   // pixel art at 2x
+
+cam.zoom = 1.5;                                                  // keeps the center of the view
+cam.zoomAt(cam.zoom * 1.1, cam.worldMousePosition);             // zoom in under the mouse
+cam.centerOn({ x: winner.position.x, y: winner.position.y });   // the winner at the center
+  </code></pre>
+  <ul>
+    <li>Changing <code>zoom</code> keeps the point at the center of the view in place. <code>zoomAt(zoom, point)</code> keeps another point in place instead: the mouse, for a map or a strategy game. Given at the creation, the zoom keeps <code>scroll</code> at (0, 0).</li>
+    <li><code>centerOn(point)</code> scrolls the camera to put a point of the world at its center. With <a href="#follow"><code>follow()</code></a>, the camera keeps the entity in view with the zoom counted (the dead zone and the <code>bounds</code> are in the world).</li>
+    <li>Not zoomed: the objects in <a href="#screen-space">screen space</a> (the HUD), the background image (unless <code>backgroundImageZoom</code> is <code>true</code>: it is then zoomed around the center of the camera), <code>postProcess</code>, the <a href="#effects">fades</a> and the touch controls. The <a href="#effects">shake</a> stays in pixels of the camera.</li>
+    <li>Zoomed with the world: the scenes, the <a href="tileMap.html">tile maps</a>, the particles and the <a href="#lighting">lights</a> of the night. <code>worldToScreen()</code>, <code>screenToWorld()</code>, <code>worldMousePosition</code> and the <a href="input.html">input</a> gestures count the zoom, so the gadgets of the world stay clickable.</li>
+    <li>With <code>smoothing: false</code>, a whole zoom (2, 3…) keeps sharp pixels. Each <a href="#child-cameras">child camera</a> has its own zoom.</li>
+    <li>To animate the zoom, use a <a href="transition.html">Transition</a>: the demo below zooms on the winner of a round.</li>
+  </ul>
+  <div class="demo" data-title="Zoom" data-width="800" data-height="450">
+<script type="text/plain">
+import { Camera, Sprite, Scene, Entity, GameElement, Transition } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
+
+const canvas = document.querySelector("#gameCanvas");
+const cam = Camera.create({ canvas, dimensions: { width: 800, height: 450 }, backgroundColor: "#1b263b" });
+
+const block = (w, h, color) => {
+  const sprite = Sprite.create({ dimensions: { width: w, height: h } });
+  sprite.ctx.fillStyle = color; sprite.ctx.fillRect(0, 0, w, h);
+  return sprite;
+};
+const scene = Scene.create();
+// A floor of tiles, to see the zoom
+for (let x = 0; x < 800; x += 50)
+  for (let y = 0; y < 450; y += 50)
+    if ((x + y) % 100 === 0) scene.add(GameElement.create({ sprite: block(50, 50, "#24344d"), position: { x, y }, elevation: 0 }));
+// Four players bouncing in the arena
+const speeds = [{ x: 3, y: 2 }, { x: -2, y: 3 }, { x: 2.5, y: -2.5 }, { x: -3, y: -2 }];
+const players = ["#e63946", "#f4a261", "#2a9d8f", "#a8dadc"].map((color, i) => {
+  const player = Entity.create({ sprite: block(24, 24, color), position: { x: 120 + i * 170, y: 200 }, velocity: { ...speeds[i] } });
+  scene.add(player, 1);
+  return player;
+});
+// The HUD (screen space) is not zoomed
+const label = Sprite.create({ dimensions: { width: 600, height: 26 } });
+label.ctx.font = "18px sans-serif"; label.ctx.fillStyle = "#ffffff";
+label.ctx.fillText("Space: zoom on a winner / back      Wheel: zoom under the mouse", 0, 19);
+scene.add(Entity.create({ sprite: label, position: { x: 16, y: 12 }, space: "screen" }), 2);
+
+const centerOf = (entity) => ({ x: (entity.hitBox.left + entity.hitBox.right) / 2, y: (entity.hitBox.top + entity.hitBox.bottom) / 2 });
+let winner = null;
+// Zoom and center move together: from the current view to the target
+function zoomTo(zoom, target, duration) {
+  const fromZoom = cam.zoom, from = cam.screenToWorld({ x: 400, y: 225 });
+  Transition.create({ from: 0, to: 1, duration, timing: "easeInOutQuad", onUpdate: (t) => {
+    cam.zoom = fromZoom + (zoom - fromZoom) * t;
+    const to = target();
+    cam.centerOn({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t });
+  } });
+}
+addEventListener("keydown", (e) => {
+  if (e.code !== "Space") return;
+  e.preventDefault();
+  if (winner) {   // a new round
+    winner = null;
+    players.forEach((player, i) => { player.velocity = { ...speeds[i] }; });
+    zoomTo(1, () => ({ x: 400, y: 225 }), 0.8);
+    return;
+  }
+  winner = players[Math.floor(Math.random() * players.length)];
+  players.forEach((player) => { player.velocity = { x: 0, y: 0 }; });   // the round is over
+  zoomTo(3, () => centerOf(winner), 1.2);
+});
+canvas.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  const zoom = Math.min(4, Math.max(0.5, cam.zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1)));
+  cam.zoomAt(zoom, cam.worldMousePosition);
+}, { passive: false });
+
+cam.onUpdate = () => {
+  for (const player of players) {   // bounce on the sides of the arena
+    if (player.position.x < 0 || player.position.x > 776) player.velocity.x *= -1;
+    if (player.position.y < 0 || player.position.y > 426) player.velocity.y *= -1;
+  }
+};
+function mainLoop() {
+  cam.clear();
+  scene.draw(cam);
+  cam.flipBuffer();
+  requestAnimationFrame(mainLoop);
+}
+mainLoop();
+</script>
+  </div>
+
+  <h2 id="effects">Effects</h2>
+  <p>Three effects give some feedback without any drawing code: a shake, fades and a flash.</p>
+  <pre><code class="language-js">
+cam.shake({ intensity: 10, duration: 0.4 });            // an explosion
+cam.flash({ color: "#fff", opacity: 0.8, duration: 0.2 }); // a hit, a lightning
+
+// Leave a level: fade to black, change the scene, then fade back in
+await cam.fadeOut({ duration: 0.5 });
+level = nextLevel;
+cam.fadeIn({ duration: 0.5 });
+  </code></pre>
+  <table>
+    <tr><th>Method</th><th>Options (default)</th><th>Description</th></tr>
+    <tr><td><code>shake()</code></td><td><code>intensity</code> (8), <code>duration</code> (0.3)</td><td>Moves the picture of the world by a random offset on each frame, up to <code>intensity</code> pixels at the start, going down to 0 at the end of <code>duration</code> (seconds). A shake weaker than the one running is ignored, a stronger one replaces it.</td></tr>
+    <tr><td><code>fadeOut()</code></td><td><code>duration</code> (0.5), <code>color</code> (<code>"#000"</code>), <code>onEnd</code></td><td>Covers the camera with <code>color</code>. Once covered, the camera stays covered until <code>fadeIn()</code>.</td></tr>
+    <tr><td><code>fadeIn()</code></td><td><code>duration</code> (0.5), <code>color</code> (the color of the last fade), <code>onEnd</code></td><td>Uncovers the camera. With nothing covering it, it starts from the full color: call it when a scene opens.</td></tr>
+    <tr><td><code>flash()</code></td><td><code>duration</code> (0.2), <code>color</code> (<code>"#fff"</code>), <code>opacity</code> (0.8)</td><td>Covers the camera with <code>color</code> at <code>opacity</code>, fading out during <code>duration</code>.</td></tr>
+  </table>
+  <ul>
+    <li>The shake moves only the picture of the world: the objects in <a href="#screen-space">screen space</a> (the HUD) stay still, and <code>scroll</code>, <code>worldMousePosition</code>, the collisions and the blocking are not moved by it.</li>
+    <li>The fades and the flash cover the whole camera, HUD and <code>postProcess</code> drawing included. The touch controls stay over them.</li>
+    <li><code>fadeOut()</code> and <code>fadeIn()</code> return a Promise, resolved with <code>true</code> at the end, after <code>onEnd</code>. A fade started while another one runs replaces it from where it is: the first one resolves with <code>false</code>, and its <code>onEnd</code> is not called.</li>
+    <li>The effects move on each frame of the camera, even while the game is paused with <a href="time.html"><code>Time.pause()</code></a>: a pause menu can fade in.</li>
+    <li>Each camera has its own effects: a <a href="#child-cameras">child camera</a> can flash without its parent.</li>
+  </ul>
+  <div class="demo" data-title="Effects" data-width="800" data-height="400">
+<script type="text/plain">
+import { Camera, Sprite, Scene, Entity, GameElement } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
+
+const canvas = document.querySelector("#gameCanvas");
+const cam = Camera.create({ canvas, dimensions: { width: 800, height: 400 }, backgroundColor: "#264653" });
+
+const block = (w, h, color) => {
+  const sprite = Sprite.create({ dimensions: { width: w, height: h } });
+  sprite.ctx.fillStyle = color; sprite.ctx.fillRect(0, 0, w, h);
+  return sprite;
+};
+// Two rooms: the space key fades out, swaps the room, then fades in
+const rooms = [Scene.create(), Scene.create()];
+rooms[0].add(GameElement.create({ sprite: block(800, 60, "#2a9d8f"), position: { x: 0, y: 340 } }));
+rooms[0].add(GameElement.create({ sprite: block(120, 120, "#e9c46a"), position: { x: 340, y: 220 } }));
+rooms[1].add(GameElement.create({ sprite: block(800, 60, "#e76f51"), position: { x: 0, y: 340 } }));
+rooms[1].add(GameElement.create({ sprite: block(60, 200, "#f4a261"), position: { x: 200, y: 140 } }));
+rooms[1].add(GameElement.create({ sprite: block(60, 200, "#f4a261"), position: { x: 540, y: 140 } }));
+let room = 0;
+
+// The HUD (an entity in screen space) does not shake
+const label = Sprite.create({ dimensions: { width: 500, height: 30 } });
+label.ctx.font = "20px sans-serif"; label.ctx.fillStyle = "#ffffff";
+label.ctx.fillText("S: shake    F: flash    Space: next room", 0, 22);
+const hud = Scene.create();
+hud.add(Entity.create({ sprite: label, position: { x: 20, y: 20 }, space: "screen" }));
+
+addEventListener("keydown", async (e) => {
+  if (e.code === "KeyS") cam.shake({ intensity: 12, duration: 0.5 });
+  if (e.code === "KeyF") cam.flash({ color: "#ffffff", opacity: 0.9, duration: 0.25 });
+  if (e.code === "Space" && !cam.fading) {
+    e.preventDefault();
+    await cam.fadeOut({ duration: 0.4 });
+    room = 1 - room;
+    cam.fadeIn({ duration: 0.4 });
+  }
+});
+
+cam.fadeIn({ duration: 1 });   // the demo opens from black
+function mainLoop() {
+  cam.clear();
+  rooms[room].draw(cam);
+  hud.draw(cam);
+  cam.flipBuffer();
+  requestAnimationFrame(mainLoop);
+}
+mainLoop();
+</script>
+  </div>
 
   <h2 id="child-cameras">Child cameras</h2>
   <p>Give a <code>parent</code> to <code>Camera.create()</code> to create a camera inside another one:</p>

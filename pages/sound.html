@@ -53,11 +53,60 @@ function closeMenu() { Sound.resumeAll(); }
   </ul>
 
   <h2 id="volume">Volumes</h2>
-  <p>Three volumes multiply each other, from 0 (silent), 1 being the sound as recorded (above 1: louder):</p>
+  <p>Four volumes multiply each other, from 0 (silent), 1 being the sound as recorded (above 1: louder):</p>
   <ul>
     <li><code>playback.volume</code>: one playback (the <code>volume</code> option of <code>play()</code>);</li>
     <li><code>sound.volume</code>: every playback of a sound (a sound recorded too loud);</li>
+    <li><code>Sound.group(name).volume</code>: every sound of a <a href="#groups">volume group</a> (the music, the sound effects…);</li>
     <li><code>Sound.volume</code>: every sound, for a volume setting of the game. <code>Sound.muted = true</code> makes the game silent (a "mute" button): the sounds go on, unheard, and are heard again when it is set back to <code>false</code>.</li>
+  </ul>
+
+  <h2 id="groups">Volume groups</h2>
+  <p>Each sound belongs to a volume group, given by its <code>group</code> option: <code>"sfx"</code> by default, <code>"music"</code> for the music, or a name of yours (<code>"voice"</code>, <code>"ambience"</code>…). <code>Sound.group(name)</code> gives the group, created at the first call, to set the volume of all its sounds at once: the "Music" and "Effects" sliders of the options.</p>
+  <pre><code class="language-js">
+const theme = await Sound.load({ src: "assets/theme.ogg", group: "music" });
+
+Sound.group("music").volume = 0.5;   // the music slider
+Sound.group("sfx").muted = true;     // no sound effects
+Sound.group("voice").pause();        // and resume(), stop()
+
+// The settings of the player, kept between two games (see Save)
+Sound.group("music").volume = Save.get("musicVolume", 1);
+Save.set("musicVolume", Sound.group("music").volume);
+  </code></pre>
+  <ul>
+    <li><code>volume</code> and <code>muted</code> work as <code>Sound.volume</code> and <code>Sound.muted</code>, for the sounds of the group only.</li>
+    <li><code>pause()</code> pauses the playbacks of the group, <code>resume()</code> resumes the ones it paused. <code>stop()</code> stops them.</li>
+    <li><code>sounds</code> lists the sounds of the group having playbacks; <code>Sound.groups</code> lists the groups used so far.</li>
+    <li><code>sound.group</code> can be changed while it plays: its playbacks go on in the new group.</li>
+  </ul>
+
+  <h2 id="fades">Fades</h2>
+  <p>A playback can start, change or stop its volume little by little:</p>
+  <pre><code class="language-js">
+const wind = project.sound("wind").play({ loop: true, fadeIn: 2 });   // from 0 to its volume in 2 seconds
+wind.fadeTo(0.3, 1);       // quieter during a dialog
+wind.fadeOut(1.5);         // down to 0, then stopped (onEnd with stopped = true)
+  </code></pre>
+  <ul>
+    <li>The browser runs the fades on its audio clock: they are smooth and cost nothing. Like the sounds, they go on while the game is paused with <a href="time.html"><code>Time.pause()</code></a>.</li>
+    <li><code>volume</code> gives the volume at the end of the fade; <code>fading</code> tells whether a fade runs. Setting <code>volume</code> stops a fade.</li>
+    <li>Pausing a playback ends its fade at once: at its final volume, or stopped after a <code>fadeOut()</code>.</li>
+  </ul>
+
+  <h2 id="music">Music</h2>
+  <p>A game plays one music at a time. <code>Sound.playMusic(sound)</code> plays it in a loop and takes care of the change: the music playing goes down while the new one goes up (a crossfade).</p>
+  <pre><code class="language-js">
+Sound.playMusic(project.sound("forest"));                // fades in
+Sound.playMusic(project.sound("boss"), { fade: 2 });     // the forest fades out, the boss theme fades in
+Sound.playMusic(project.sound("boss"));                  // already playing: nothing changes
+Sound.stopMusic({ fade: 1 });
+  </code></pre>
+  <ul>
+    <li>Options of <code>playMusic</code>: <code>fade</code> (seconds, 1 by default, 0: at once), <code>loop</code> (<code>true</code>), <code>volume</code> (1) and <code>onEnd</code>, as for <code>play()</code>. It returns the playback.</li>
+    <li>Asked for the music already playing, it changes nothing: coming back to a level does not start its music again.</li>
+    <li><code>Sound.music</code> is the playback of the music playing, or <code>null</code>.</li>
+    <li>The music is heard through the group of its sound: give the music sounds <code>group: "music"</code> so that the music slider works.</li>
   </ul>
 
   <h2 id="project">In a project</h2>
@@ -66,7 +115,7 @@ function closeMenu() { Sound.resumeAll(); }
 // project.json
 "sounds": [
   { "name": "jump", "src": "assets/jump.mp3", "volume": 0.8 },
-  { "name": "theme", "src": "assets/theme.ogg" }
+  { "name": "theme", "src": "assets/theme.ogg", "group": "music" }
 ]
 
 // The game
@@ -79,6 +128,7 @@ project.sound("jump").play();
     <tr><td><code>src</code></td><td>–</td><td>Path of the file. Required.</td></tr>
     <tr><td><code>volume</code></td><td><code>1</code></td><td>Volume of the sound, from 0.</td></tr>
     <tr><td><code>name</code></td><td><code>null</code></td><td>Name, used by <code>project.sound(name)</code>.</td></tr>
+    <tr><td><code>group</code></td><td><code>"sfx"</code></td><td>Volume group of the sound. See <a href="#groups">Volume groups</a>.</td></tr>
   </table>
   <p>Returns a promise, resolved with the sound once it is decoded. It is rejected when the file cannot be downloaded or read.</p>
 
@@ -86,12 +136,15 @@ project.sound("jump").play();
   <table>
     <tr><th>Method</th><th>Description</th></tr>
     <tr><td><code>Sound.load(options)</code></td><td>Static. Loads a sound, see above.</td></tr>
-    <tr><td><code>play({ loop, volume, onEnd })</code></td><td>Plays the sound and returns the playback. <code>loop</code>: <code>false</code> by default; <code>volume</code>: 1 by default; <code>onEnd(sound, stopped)</code>: called once it is over.</td></tr>
+    <tr><td><code>play({ loop, volume, onEnd, fadeIn })</code></td><td>Plays the sound and returns the playback. <code>loop</code>: <code>false</code> by default; <code>volume</code>: 1 by default; <code>onEnd(sound, stopped)</code>: called once it is over; <code>fadeIn</code>: seconds over which the volume goes up from 0 (see <a href="#fades">Fades</a>).</td></tr>
     <tr><td><code>stop()</code></td><td>Stops every playback of the sound (their <code>onEnd</code> is called with <code>stopped</code> = <code>true</code>).</td></tr>
     <tr><td><code>pause()</code>, <code>resume()</code></td><td>Pause or resume every playback of the sound.</td></tr>
+    <tr><td><code>Sound.group(name)</code></td><td>Static. The volume group of this name, created at the first call: <code>volume</code>, <code>muted</code>, <code>sounds</code>, <code>pause()</code>, <code>resume()</code>, <code>stop()</code>. See <a href="#groups">Volume groups</a>.</td></tr>
+    <tr><td><code>Sound.playMusic(sound, { fade, loop, volume, onEnd })</code></td><td>Static. Plays a music with a crossfade from the music playing. See <a href="#music">Music</a>.</td></tr>
+    <tr><td><code>Sound.stopMusic({ fade })</code></td><td>Static. Stops the music with a fade out (1 second by default).</td></tr>
     <tr><td><code>Sound.stopAll()</code></td><td>Static. Stops every playback of every sound (a game over, a change of level).</td></tr>
     <tr><td><code>Sound.pauseAll()</code>, <code>Sound.resumeAll()</code></td><td>Static. Pause every playback (a pause menu), then resume the ones <code>pauseAll()</code> paused.</td></tr>
-    <tr><td><code>toJSON()</code></td><td>Returns <code>{name, src, volume}</code>. Used by <a href="project.html">Project</a>.</td></tr>
+    <tr><td><code>toJSON()</code></td><td>Returns <code>{name, src, volume, group}</code>. Used by <a href="project.html">Project</a>.</td></tr>
   </table>
 
   <h2>Properties</h2>
@@ -99,11 +152,14 @@ project.sound("jump").play();
     <tr><th>Name</th><th>Description</th></tr>
     <tr><td><code>volume</code></td><td>Volume of the sound, from 0.</td></tr>
     <tr><td><code>name</code></td><td>Name of the sound (string or <code>null</code>).</td></tr>
+    <tr><td><code>group</code></td><td>Name of its volume group. Changing it moves its playbacks to the new group.</td></tr>
     <tr><td><code>src</code></td><td>Read-only. Path given to <code>Sound.load()</code>.</td></tr>
     <tr><td><code>duration</code></td><td>Read-only. Length in seconds.</td></tr>
     <tr><td><code>playing</code></td><td>Read-only. <code>true</code> while one of its playbacks is heard (not paused).</td></tr>
     <tr><td><code>playbacks</code></td><td>Read-only. Its playbacks not over yet (a new array).</td></tr>
     <tr><td><code>Sound.volume</code></td><td>Static. Volume of every sound, from 0 (1 by default).</td></tr>
+    <tr><td><code>Sound.groups</code></td><td>Static, read-only. The volume groups used so far (a new array).</td></tr>
+    <tr><td><code>Sound.music</code></td><td>Static, read-only. The playback of the music (see <code>playMusic</code>), or <code>null</code>.</td></tr>
     <tr><td><code>Sound.muted</code></td><td>Static. <code>true</code>: every sound is silent (<code>false</code> by default).</td></tr>
     <tr><td><code>Sound.unlocked</code></td><td>Static, read-only. <code>true</code> once the browser lets the page play sounds (see <a href="#unlock">above</a>).</td></tr>
   </table>
@@ -114,8 +170,11 @@ project.sound("jump").play();
     <tr><th>Name</th><th>Description</th></tr>
     <tr><td><code>stop()</code></td><td>Stops the playback: its <code>onEnd</code> is called with <code>stopped</code> = <code>true</code>. Does nothing once it is over.</td></tr>
     <tr><td><code>pause()</code>, <code>resume()</code></td><td>Pauses the playback, keeping its position, then goes on from there. A playback still waiting for the first click is paused at its beginning.</td></tr>
+    <tr><td><code>fadeTo(volume, seconds)</code></td><td>Changes the volume little by little. See <a href="#fades">Fades</a>.</td></tr>
+    <tr><td><code>fadeOut(seconds)</code></td><td>Lowers the volume to 0, then stops the playback.</td></tr>
+    <tr><td><code>fading</code></td><td>Read-only. <code>true</code> while a fade runs.</td></tr>
     <tr><td><code>position</code></td><td>Read-only. Position in the sound, in seconds (kept while paused).</td></tr>
-    <tr><td><code>volume</code></td><td>Volume of this playback, from 0, can be changed while it plays.</td></tr>
+    <tr><td><code>volume</code></td><td>Volume of this playback, from 0, can be changed while it plays (it stops a fade). During a fade: the volume at its end.</td></tr>
     <tr><td><code>sound</code>, <code>loop</code></td><td>Read-only. The sound played, and whether it loops.</td></tr>
     <tr><td><code>playing</code></td><td>Read-only. <code>true</code> while it is heard.</td></tr>
     <tr><td><code>waiting</code></td><td>Read-only. <code>true</code> while it waits for the first interaction of the user.</td></tr>
@@ -182,6 +241,77 @@ cam.postProcess = (camera) => {
   ctx.font = "20px sans-serif";
   ctx.fillText(Sound.unlocked ? "Click a column to play a note" : "Click the example to unlock the sound", 20, 40);
   ctx.fillText(`Music: ${track ? (track.waiting ? "waiting for a click" : track.paused ? "paused at " + track.position.toFixed(2) + " s" : "playing") : "off"} (M, P: pause)   Volume: ${Sound.volume.toFixed(1)} (arrows)   ${Sound.muted ? "MUTED" : ""} (space)   Notes over: ${heard}`, 20, 80);
+};
+
+function mainLoop() {
+  cam.clear();
+  scene.draw(cam);
+  cam.flipBuffer();
+  requestAnimationFrame(mainLoop);
+}
+mainLoop();
+</script>
+  </div>
+
+  <h2>Try it: groups and music</h2>
+  <p>Click the example to unlock the sound, then <kbd>1</kbd> and <kbd>2</kbd> change the music (crossfade), <kbd>0</kbd> stops it; a click plays a sound effect. <kbd>↑</kbd> <kbd>↓</kbd> change the volume of the music group, <kbd>←</kbd> <kbd>→</kbd> the one of the effects, <kbd>M</kbd> mutes the music.</p>
+  <div class="demo" data-title="Groups and music" data-width="1000" data-height="300">
+<script type="text/plain">
+import { Camera, Scene, Sound } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
+
+const canvas = document.querySelector("#gameCanvas");
+const cam = Camera.create({ canvas, dimensions: { width: 1000, height: 300 }, backgroundColor: "#1d3557" });
+const scene = Scene.create();
+
+// A WAV file made by the code: notes of the given frequencies, one after the other
+function wav(notes, seconds) {
+  const rate = 22050, length = Math.round(seconds * rate), count = length * notes.length;
+  const view = new DataView(new ArrayBuffer(44 + count * 2));
+  const text = (at, value) => [...value].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
+  text(0, "RIFF"); view.setUint32(4, 36 + count * 2, true); text(8, "WAVE"); text(12, "fmt ");
+  view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true); view.setUint32(24, rate, true);
+  view.setUint32(28, rate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true); text(36, "data"); view.setUint32(40, count * 2, true);
+  notes.forEach((frequency, n) => {
+    for (let i = 0; i < length; i++) {
+      const fade = Math.min(1, (length - i) / (rate * 0.03), i / (rate * 0.01));
+      view.setInt16(44 + (n * length + i) * 2, Math.sin(i / rate * frequency * 2 * Math.PI) * 8000 * fade, true);
+    }
+  });
+  return URL.createObjectURL(new Blob([view.buffer], { type: "audio/wav" }));
+}
+const calm = await Sound.load({ src: wav([262, 330, 392, 330, 294, 349, 440, 349], 0.3), group: "music", volume: 0.5 });
+const battle = await Sound.load({ src: wav([196, 196, 233, 196, 262, 196, 233, 175], 0.15), group: "music", volume: 0.5 });
+const blip = await Sound.load({ src: wav([880], 0.12), volume: 0.6 });   // group "sfx" by default
+
+canvas.addEventListener("pointerdown", () => blip.play());
+addEventListener("keydown", (e) => {
+  const music = Sound.group("music"), sfx = Sound.group("sfx");
+  const step = (group, delta) => { group.volume = Math.min(1, Math.max(0, Math.round((group.volume + delta) * 10) / 10)); };
+  if (e.code === "Digit1") Sound.playMusic(calm, { fade: 1.5 });
+  if (e.code === "Digit2") Sound.playMusic(battle, { fade: 1.5 });
+  if (e.code === "Digit0") Sound.stopMusic({ fade: 1 });
+  if (e.code === "ArrowUp") step(music, 0.1);
+  if (e.code === "ArrowDown") step(music, -0.1);
+  if (e.code === "ArrowRight") step(sfx, 0.1);
+  if (e.code === "ArrowLeft") step(sfx, -0.1);
+  if (e.code === "KeyM") music.muted = !music.muted;
+  e.preventDefault();
+});
+
+cam.postProcess = (camera) => {
+  const ctx = camera.cameraCtx;
+  const bar = (label, group, y) => {
+    ctx.fillStyle = "#457b9d"; ctx.fillRect(300, y, 500, 24);
+    ctx.fillStyle = group.muted ? "#6c757d" : "#f1faee"; ctx.fillRect(300, y, 500 * group.volume, 24);
+    ctx.fillStyle = "white"; ctx.fillText(`${label} ${group.volume.toFixed(1)}${group.muted ? "  (muted)" : ""}`, 20, y + 19);
+  };
+  ctx.font = "20px sans-serif";
+  ctx.fillStyle = "white";
+  const music = Sound.music;
+  ctx.fillText(!Sound.unlocked ? "Click the example to unlock the sound" :
+    `Music: ${music ? (music.sound === calm ? "calm" : "battle") + (music.fading ? " (fading in)" : "") : "none"}   (1, 2, 0)`, 20, 50);
+  bar("Music group", Sound.group("music"), 120);
+  bar("Effects group", Sound.group("sfx"), 180);
 };
 
 function mainLoop() {

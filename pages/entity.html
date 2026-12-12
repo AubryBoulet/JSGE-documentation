@@ -39,7 +39,8 @@ const player = Entity.create({
     <tr><td><code>onUpdate</code></td><td><code>null</code></td><td>Behaviour of the entity, called at the start of each update: <code>onUpdate(entity)</code>. See <a href="#behaviour">Behaviour</a>.</td></tr>
     <tr><td><code>group</code></td><td><code>null</code></td><td>Kind of object, a string such as <code>"slime"</code> or <code>"coin"</code>. See <a href="#collisions">Collisions</a>.</td></tr>
     <tr><td><code>collidesWith</code></td><td><code>[]</code></td><td>Groups of the entities and elements this entity collides with, e.g. <code>["slime", "coin"]</code>. Needs <code>physic</code>. See <a href="#collisions">Collisions</a>.</td></tr>
-    <tr><td><code>onCollision</code></td><td><code>null</code></td><td>Called while the entity touches an object of these groups: <code>onCollision(entity, other)</code>.</td></tr>
+    <tr><td><code>onCollision</code></td><td><code>null</code></td><td>Called while the entity touches an object of these groups: <code>onCollision(entity, other, contact)</code>. See <a href="#contact">Contact</a>.</td></tr>
+    <tr><td><code>shape</code></td><td><code>"box"</code></td><td>Collision shape for the overlaps: <code>"box"</code> (the hit box, turning with the entity), <code>"fixedBox"</code> (the hit box, never turning) or <code>"circle"</code>. See <a href="#shapes">Collision shapes</a>.</td></tr>
     <tr><td><code>velocity</code></td><td><code>{x:0, y:0}</code></td><td>Pixels added to the position on every frame the entity is updated.</td></tr>
     <tr><td><code>acceleration</code></td><td><code>{x:0, y:0}</code></td><td>When set, the entity does not move at full <code>velocity</code> at once: its speed grows by this amount on each frame until it reaches the velocity. <code>resetAcceleration()</code> starts it again from zero.</td></tr>
     <tr><td><code>flippedX</code>, <code>flippedY</code></td><td><code>false</code></td><td>Mirror the entity horizontally or vertically.</td></tr>
@@ -49,6 +50,7 @@ const player = Entity.create({
     <tr><td><code>origin</code></td><td><code>null</code></td><td>Point the sprite rotates around, <code>{x, y}</code> in pixels of the frame (before scaling). <code>null</code>: the center of the frame.</td></tr>
     <tr><td><code>currentAnimation</code></td><td>–</td><td>Name of the animation to play, for an animated sprite. See <a href="#animation">Animation</a>.</td></tr>
     <tr><td><code>space</code></td><td><code>"world"</code></td><td><code>"screen"</code>: the position is in pixels of the camera and the entity does not move with the scrolling (HUD). In screen space it is not blocked, has no gravity and collides with nothing. See <a href="camera.html#screen-space">Screen space</a>.</td></tr>
+    <tr><td><code>parallax</code></td><td><code>1</code></td><td>Part of the camera scrolling the entity follows: a number or <code>{x, y}</code> (0: stays in place, 0.5: far away, 1.5: foreground). Other than 1, the entity is a decor: it is not blocked, has no gravity and collides with nothing. See <a href="element.html#parallax">Parallax</a>.</td></tr>
     <tr><td><code>autoUpdate</code></td><td><code>true</code></td><td>Update the entity every time it is drawn. See <a href="#drawing">Drawing and updating</a>.</td></tr>
     <tr><td><code>script</code></td><td><code>null</code></td><td>Path of the script holding the handlers of the entity (<code>"scripts/slime.js"</code>), kept for the visual editor and exported. See <a href="project.html#templates">Templates</a>.</td></tr>
     <tr><td><code>name</code></td><td><code>null</code></td><td>A name, used by <code>scene.get(name)</code>.</td></tr>
@@ -135,13 +137,13 @@ mainLoop();
 const player = Entity.create({ sprite, physic: true, collidesWith: ["coin", "slime"], onCollision: touch });
 const coin = Entity.create({ sprite: coinSprite, group: "coin" });
 
-function touch(player, other) {
+function touch(player, other, contact) {
   if (other.group === "coin") { other.destroy(); player.coins++; }
   if (other.group === "slime") player.hurt();
 }
   </code></pre>
   <ul>
-    <li>Touching means overlapping hit boxes, or one object stopping the other (see <a href="#blocking">Blocking</a>). The hit box is the hit box of the current <a href="animation.html">animation</a> or, for a sprite without animation, the sprite size, multiplied by the scale.</li>
+    <li>Touching means overlapping <a href="#shapes">collision shapes</a>, or one object stopping the other (see <a href="#blocking">Blocking</a>). The shape is made from the hit box: the hit box of the current <a href="animation.html">animation</a> or, for a sprite without animation, the sprite size, multiplied by the scale.</li>
     <li>The objects are looked for in the scenes drawn by the cameras drawing the entity, in view or not. An object added during the game (a <a href="#cloning">clone</a>…) is found from the next frame: there is no list to keep up to date.</li>
     <li>An object destroyed during the frame (a coin picked up) is not reported any more.</li>
     <li>Both sides can react: a coin can have <code>collidesWith: ["player"]</code> and handle being picked up itself. Choose the side where the code reads best.</li>
@@ -149,6 +151,102 @@ function touch(player, other) {
     <li><code>scene.getGroup("coin")</code> returns all the objects of a group of a <a href="scene.html">scene</a>, to count them or act on all of them.</li>
     <li>Many objects: a group of 32 objects or more is put in a spatial grid on each frame, so an entity only tests the objects near it instead of the whole group. Nothing to set up, and the result is the same (same collisions, in the same order). Hundreds of projectiles against thousands of enemies stay cheap.</li>
   </ul>
+  <h3 id="shapes">Collision shapes</h3>
+  <p>The <code>shape</code> option of an entity or an <a href="element.html">element</a> chooses the shape used for its overlaps (<code>onCollision</code>, <code>overlaps()</code>):</p>
+  <ul>
+    <li><code>"box"</code> (default): the hit box turning with the entity, around its <code>origin</code> (see <a href="#rotation">Rotation</a>). A sword, a laser beam, a long platform keep their true outline whatever their angle. At angle 0, it is the hit box itself.</li>
+    <li><code>"fixedBox"</code>: the hit box as it is, always aligned with the axes, whatever the angle (only its center follows the rotation). The cheapest test; the behavior of the engine before the shapes.</li>
+    <li><code>"circle"</code>: the circle inside the hit box, centered on it, its diameter being the smaller side of the box. Balls, bullets, round enemies: two balls no longer touch by their corners.</li>
+  </ul>
+  <pre><code class="language-js">
+const ball  = Entity.create({ sprite: ballSprite, physic: true, collidesWith: ["brick"], onCollision: bounce, shape: "circle" });
+const blade = GameElement.create({ sprite: bladeSprite, group: "trap" });   // "box": turns with blade.rotate()
+
+if (player.overlaps(blade)) player.hurt();   // a test of the shapes at any time, without a group
+player.collisionShape;   // {type: "box", points: [4 corners]} or {type: "circle", x, y, radius}
+  </code></pre>
+  <ul>
+    <li>The shape is only used for the overlaps. The <a href="#blocking">blocking</a> (<code>blockedAt</code>, <code>elevation</code>) always uses the <code>hitBox</code>, a box aligned with the axes: a turned wall stops the entities with its hit box, not with its drawing.</li>
+    <li><code>overlaps(other)</code> tests the shapes of the entity and of another entity or element, scenes and groups aside. Shapes that only touch do not overlap.</li>
+    <li><code>collisionShape</code> gives the shape in world coordinates, a new object on each read: to draw it, or for your own tests.</li>
+  </ul>
+  <div class="demo" data-title="Collision shapes" data-width="1000" data-height="400">
+<script type="text/plain">
+import { Camera, Sprite, Scene, Entity, GameElement } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
+
+const canvas = document.querySelector("#gameCanvas");
+const cam = Camera.create({ canvas, dimensions: { width: 1000, height: 400 }, backgroundColor: "#1d2433" });
+
+const barSprite = Sprite.create({ dimensions: { width: 200, height: 24 } });
+barSprite.ctx.fillStyle = "#8ecae6"; barSprite.ctx.fillRect(0, 0, 200, 24);
+const ballSprite = Sprite.create({ dimensions: { width: 120, height: 120 } });
+ballSprite.ctx.fillStyle = "#ffb703"; ballSprite.ctx.beginPath(); ballSprite.ctx.arc(60, 60, 60, 0, Math.PI * 2); ballSprite.ctx.fill();
+const cursorSprite = Sprite.create({ dimensions: { width: 30, height: 30 } });
+cursorSprite.ctx.fillStyle = "#e63946"; cursorSprite.ctx.fillRect(0, 0, 30, 30);
+
+// The same bar, turning: "box" turns with it, "fixedBox" keeps its first box
+const box = GameElement.create({ sprite: barSprite, position: { x: 70, y: 190 }, group: "target", elevation: 0 });
+const fixed = GameElement.create({ sprite: barSprite, position: { x: 400, y: 190 }, group: "target", elevation: 0, shape: "fixedBox" });
+const ball = GameElement.create({ sprite: ballSprite, position: { x: 780, y: 140 }, group: "target", elevation: 0, shape: "circle" });
+
+// The cursor follows the mouse; its contacts are drawn as arrows (the way out for the cursor)
+let contacts = [];
+const cursor = Entity.create({ sprite: cursorSprite, position: { x: 480, y: 40 }, physic: true, collidesWith: ["target"],
+  onCollision: (entity, other, contact) => contacts.push({ other, contact }) });
+
+const scene = Scene.create();
+[box, fixed, ball].forEach((element) => scene.add(element));
+scene.add(cursor, 1);
+
+canvas.addEventListener("pointermove", (e) => {
+  const rect = canvas.getBoundingClientRect();
+  cursor.position = { x: (e.clientX - rect.left) * canvas.width / rect.width - 15, y: (e.clientY - rect.top) * canvas.height / rect.height - 15 };
+});
+
+const ctx = canvas.getContext("2d");
+function outline(object, touched) {
+  const shape = object.collisionShape;
+  ctx.beginPath();
+  if (shape.type === "circle") ctx.arc(shape.x, shape.y, shape.radius, 0, Math.PI * 2);
+  else shape.points.forEach(({ x, y }, i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+  ctx.closePath();
+  ctx.lineWidth = 3; ctx.strokeStyle = touched ? "#e63946" : "#ffffff"; ctx.stroke();
+}
+
+function mainLoop() {
+  box.rotate(1); fixed.rotate(1);
+  contacts = [];
+  cam.clear();
+  scene.draw(cam);
+  cam.flipBuffer();
+  // Over the picture: the shapes, red when the cursor overlaps them, and the contact normals
+  [box, fixed, ball].forEach((object) => outline(object, cursor.overlaps(object)));
+  ctx.fillStyle = "#ffffff"; ctx.font = "18px sans-serif";
+  ctx.fillText('"box"', 145, 370); ctx.fillText('"fixedBox"', 455, 370); ctx.fillText('"circle"', 810, 370);
+  for (const { contact } of contacts) {
+    const x = cursor.position.x + 15, y = cursor.position.y + 15;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + contact.normal.x * 40, y + contact.normal.y * 40);
+    ctx.strokeStyle = "#90be6d"; ctx.lineWidth = 4; ctx.stroke();
+  }
+  requestAnimationFrame(mainLoop);
+}
+mainLoop();
+</script>
+  </div>
+  <h3 id="contact">Contact</h3>
+  <p>The third argument of <code>onCollision</code> tells how the two objects touch: <code>{normal: {x, y}, depth}</code>.</p>
+  <ul>
+    <li><code>normal</code> is a unit vector pointing from the other object toward the entity: the way out for the entity. <code>{x: 0, y: -1}</code>: the entity is above the other one, it came from the top.</li>
+    <li><code>depth</code> is how far the shapes overlap, in pixels: moving the entity by <code>normal × depth</code> puts it out.</li>
+    <li>An object that stops the entity (see <a href="#blocking">Blocking</a>) touches it without overlapping: <code>depth</code> is 0 and <code>normal</code> comes from the side that was blocked.</li>
+  </ul>
+  <pre><code class="language-js">
+function touch(player, slime, contact) {
+  if (contact.normal.y &lt; -0.7) { slime.destroy(); player.jump(6); }   // landed on its head
+  else player.hurt();                                                  // touched from the side or below
+}
+  </code></pre>
+  <p>An element's own <code>onCollision(entity, element, contact)</code> gets the contact of the entity the same way.</p>
   <p>The former API, <code>addColisionWithEntity()</code>, <code>addColisionWithArrayOfEntities()</code>, <code>removeColisionWithEntity()</code> and <code>physics</code>, still works but is deprecated (a warning is logged once): it needs a list kept up to date by hand, which misses the objects created during the game.</p>
 
   <h2 id="blocking">Blocking</h2>
@@ -159,6 +257,7 @@ const player = Entity.create({ sprite: heroSprite, physic: true, blockedAt: 1 })
 const arrow  = Entity.create({ sprite: arrowSprite, physic: true, blockedAt: 2 }); // flies over crates, stopped by walls
   </code></pre>
   <ul>
+    <li>The blocking uses the <code>hitBox</code> of the entity and of the obstacles, boxes aligned with the axes, whatever their <a href="#shapes"><code>shape</code></a>. The cells of a tile map can be <a href="#slopes">slopes</a>.</li>
     <li>The entity moves along X, then along Y: it slides along a wall instead of sticking to it. The whole way is checked, so a fast entity does not go through a thin wall.</li>
     <li>The obstacles are the elements and maps of the scenes drawn by the cameras that draw the entity, in view or not. An entity already inside an obstacle can move out of it.</li>
     <li><code>entity.blocked</code> tells which sides were stopped during the last update: <code>{left, right, top, bottom}</code>. <code>bottom</code> means the entity walked into a ground below it.</li>
@@ -252,6 +351,85 @@ cam.onUpdate = () => {
   const jump = keys.ArrowUp || keys.Space;
   if (jump && keys.ArrowDown && player.grounded) player.dropThrough();
   else if (jump && player.grounded) player.jump(12);
+};
+
+function mainLoop() {
+  cam.clear();
+  scene.draw(cam);
+  cam.flipBuffer();
+  requestAnimationFrame(mainLoop);
+}
+mainLoop();
+</script>
+  </div>
+
+  <h3 id="slopes">Slopes</h3>
+  <p>The cells of a <a href="tileMap.html">TileMap</a> can be slopes: the <code>slopes</code> of the <a href="sprite.html#tiles">tileset</a> give the tiles whose solid part is under a slanted line, <code>{ tileNumber: [leftHeight, rightHeight] }</code>. The heights are the ground at the left and right sides of the tile, from 0 (its bottom) to 1 (its top). A slanted ceiling is <code>{ tileNumber: { ceiling: [leftHeight, rightHeight] } }</code>: the solid part is above the line, the heights taken from the top of the tile.</p>
+  <pre><code class="language-js">
+const tiles = await Sprite.load({ src: "assets/tiles.png", tiles: { width: 16, height: 16,
+  elevations: { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1 },
+  slopes: {
+    2: [0, 1],                 // 45°, going up to the right
+    3: [1, 0],                 // 45°, going down
+    4: [0, 0.5], 5: [0.5, 1],  // a gentle slope on two tiles
+    6: { ceiling: [1, 0] }     // a slanted ceiling
+  } } });
+  </code></pre>
+  <ul>
+    <li>A slope blocks with its <code>elevation</code>, like a full tile: a tile listed in <code>slopes</code> without an elevation is only decor.</li>
+    <li><strong>With a vertical gravity</strong> (a platformer), the entity stands on the slope by the middle of its feet: the bottom center of its hit box follows the line, the box overlapping the slope on the low side. It walks up and down at its usual speed and stays <code>grounded</code> on the way down instead of flying off. The vertical side of a lone slope is a wall, and a slanted ceiling stops the head like a flat one. With a gravity pointing up, the slanted ceilings are the ground.</li>
+    <li><strong>Without gravity</strong> (a top-down game) or with a gravity on X, the whole hit box stays out of the solid part and slides along the slanted line: walking into a diagonal wall makes the entity go along it.</li>
+    <li>A floor slope can be <code>oneWay: "top"</code> (a slanted plank), and <code>dropThrough()</code> works on it.</li>
+    <li>The <a href="tileMap.html#pathfinding">pathfinding</a> and the shadows of the <a href="light.html">lights</a> take a slope cell as a full cell.</li>
+  </ul>
+  <div class="demo" data-title="Slopes" data-width="1000" data-height="500">
+<script type="text/plain">
+import { Camera, Sprite, Scene, Entity, TileMap } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
+
+const canvas = document.querySelector("#gameCanvas");
+const cam = Camera.create({ canvas, position: { x: 0, y: 0 }, dimensions: { width: 1000, height: 500 }, backgroundColor: "#1d3557" });
+
+// Tiles of 20 x 20: 0 empty, 1 ground, 2-3 slopes at 45°, 4-7 gentle slopes on two tiles
+const SLOPES = { 2: [0, 1], 3: [1, 0], 4: [0, 0.5], 5: [0.5, 1], 6: [1, 0.5], 7: [0.5, 0] };
+const tileset = Sprite.create({ dimensions: { width: 160, height: 20 },
+  tiles: { width: 20, height: 20, elevations: { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 7: 1 }, slopes: SLOPES } });
+tileset.ctx.fillStyle = "#6a994e";
+tileset.ctx.fillRect(20, 0, 20, 20);
+for (const [tile, [left, right]] of Object.entries(SLOPES)) {
+  const x = tile * 20;
+  tileset.ctx.beginPath();
+  tileset.ctx.moveTo(x, 20); tileset.ctx.lineTo(x, 20 - left * 20); tileset.ctx.lineTo(x + 20, 20 - right * 20); tileset.ctx.lineTo(x + 20, 20);
+  tileset.ctx.fill();
+}
+const map = TileMap.create({ tileset, columns: 50, rows: 25 });
+map.fill(1, { row: 23, rows: 2 });                                                   // ground
+map.fill(1, { column: 0, columns: 1 }); map.fill(1, { column: 49, columns: 1 });    // walls
+map.setTile(6, 22, 2); map.fill(1, { column: 7, row: 22, columns: 3, rows: 1 }); map.setTile(10, 22, 3);   // a small hill
+map.setTile(14, 22, 4); map.setTile(15, 22, 5); map.fill(1, { column: 16, row: 22, columns: 4, rows: 1 });
+map.setTile(20, 22, 6); map.setTile(21, 22, 7);                                      // a gentle hill
+for (let i = 0; i < 6; i++) {                                                        // a long ramp up to a cliff
+  map.setTile(26 + i, 22 - i, 2);
+  for (let row = 23 - i; row < 23; row++) map.setTile(26 + i, row, 1);
+}
+map.fill(1, { column: 32, row: 17, columns: 9, rows: 6 });
+
+const hero = Sprite.create({ dimensions: { width: 20, height: 28 } });
+hero.ctx.fillStyle = "#ffd166"; hero.ctx.fillRect(0, 0, 20, 28);
+const player = Entity.create({ sprite: hero, position: { x: 60, y: 400 }, physic: true, blockedAt: 1,
+  gravity: { y: 0.6 }, maxFallSpeed: 12 });
+
+const scene = Scene.create();
+scene.add(map);
+scene.add(player, 1);
+
+// Click the example, then: left / right to walk, up or space to jump
+const keys = {};
+addEventListener("keydown", (e) => { keys[e.code] = true; e.preventDefault(); });
+addEventListener("keyup", (e) => { keys[e.code] = false; });
+
+cam.onUpdate = () => {
+  player.velocity = { x: (keys.ArrowRight ? 4 : 0) - (keys.ArrowLeft ? 4 : 0), y: 0 };
+  if ((keys.ArrowUp || keys.Space) && player.grounded) player.jump(12);
 };
 
 function mainLoop() {
@@ -645,6 +823,7 @@ enemy.followField(null);   // or enemy.stopPath()
     <tr><td><code>stopPath()</code></td><td>Stops following the way or the flow field, without calling <code>onArrive</code>.</td></tr>
     <tr><td><code>restartAnimation()</code></td><td>Plays the current animation again from its first picture.</td></tr>
     <tr><td><code>resetAcceleration()</code></td><td>Restarts the <code>acceleration</code> ramp from zero.</td></tr>
+    <tr><td><code>overlaps(other)</code></td><td>Tells whether the <a href="#shapes">collision shapes</a> of the entity and of another entity or element overlap.</td></tr>
     <tr><td><code>rotate(angle, { relative = true })</code></td><td>Turns the entity by <code>angle</code> degrees (clockwise), or sets its angle with <code>{ relative: false }</code>. See <a href="#rotation">Rotation</a>.</td></tr>
     <tr><td><code>toJSON()</code></td><td>Returns the options of <code>Entity.create()</code> describing the entity, the sprite given by its name. Used by <a href="project.html">Project</a>.</td></tr>
   </table>
@@ -656,6 +835,7 @@ enemy.followField(null);   // or enemy.stopPath()
     <tr><td><code>hitBox</code></td><td>Read-only <code>{left, right, top, bottom}</code> in world coordinates: the hit box of the current animation (or the whole sprite), scaled and moved by the rotation. For example, the player lands on an enemy when <code>player.hitBox.bottom &lt;= enemy.hitBox.top</code>.</td></tr>
     <tr><td><code>visible</code>, <code>opacity</code></td><td>See the creation options.</td></tr>
     <tr><td><code>space</code></td><td><code>"world"</code> or <code>"screen"</code>. Changing it does not convert the position (see <code>camera.worldToScreen()</code>), and sets free the parent and the children of the other space. See <a href="camera.html#screen-space">Screen space</a>.</td></tr>
+    <tr><td><code>parallax</code></td><td><code>{x, y}</code> (a copy); set a number or <code>{x, y}</code>. See <a href="element.html#parallax">Parallax</a>.</td></tr>
     <tr><td><code>velocity</code></td><td><code>{x, y}</code> in pixels per frame. You can edit its fields directly (<code>entity.velocity.x *= -1</code> to bounce).</td></tr>
     <tr><td><code>physic</code></td><td>Enables collision checks.</td></tr>
     <tr><td><code>blockedAt</code></td><td>Lowest elevation that stops the entity, or <code>null</code>. See <a href="#blocking">Blocking</a>.</td></tr>
@@ -674,6 +854,8 @@ enemy.followField(null);   // or enemy.stopPath()
     <tr><td><code>onLand</code></td><td>Landing callback <code>(entity, speed)</code>, or <code>null</code>.</td></tr>
     <tr><td><code>onUpdate</code></td><td>Behaviour callback <code>(entity)</code>, or <code>null</code>. See <a href="#behaviour">Behaviour</a>.</td></tr>
     <tr><td><code>group</code>, <code>collidesWith</code>, <code>onCollision</code></td><td>See <a href="#collisions">Collisions</a>. <code>collidesWith</code> returns a copy: assign a new array to change it.</td></tr>
+    <tr><td><code>shape</code></td><td><code>"box"</code>, <code>"fixedBox"</code> or <code>"circle"</code>. See <a href="#shapes">Collision shapes</a>.</td></tr>
+    <tr><td><code>collisionShape</code></td><td>Read-only, a new object on each read: the collision shape in world coordinates, <code>{type: "box", points}</code> (the 4 corners <code>{x, y}</code>, clockwise from the top left one before the rotation) or <code>{type: "circle", x, y, radius}</code>.</td></tr>
     <tr><td><code>physics</code></td><td>Deprecated. The list of collisions registered with <code>addColisionWithEntity()</code>, as <code>{entity, onCollision}</code> objects.</td></tr>
     <tr><td><code>followedPath</code></td><td>Read-only. Points left on the way followed (a copy), or <code>null</code> (also with <code>followField()</code>). See <a href="#following-a-path">Following a path</a>.</td></tr>
     <tr><td><code>pathDirection</code></td><td>Read-only. Unit vector <code>{x, y}</code> of the walk along the way or the flow field during the last update, for the animations, or <code>null</code>.</td></tr>
@@ -763,7 +945,8 @@ ship.rotate(-35, { relative: false });   // 325 (that is -35)
 const blade = Entity.create({ sprite: bladeSprite, origin: { x: 0, y: 4 } });
   </code></pre>
   <ul>
-    <li><strong>Hit box.</strong> The hit box does not turn: it keeps its size and stays aligned with the axes. Its center follows the rotation around the <code>origin</code>. A hit box centered on the origin does not move, so a sprite spinning on itself keeps the same hit box. With an origin elsewhere (an arm, a door…), the hit box follows the drawing.</li>
+    <li><strong>Hit box.</strong> The <code>hitBox</code> does not turn: it keeps its size and stays aligned with the axes. Its center follows the rotation around the <code>origin</code>. A hit box centered on the origin does not move, so a sprite spinning on itself keeps the same hit box. With an origin elsewhere (an arm, a door…), the hit box follows the drawing. The <code>hitBox</code> is used for the <a href="#blocking">blocking</a>.</li>
+    <li><strong>Collisions.</strong> With the default <a href="#shapes"><code>shape</code></a> <code>"box"</code>, the collision shape turns with the entity: the overlaps (<code>onCollision</code>, <code>overlaps()</code>) follow the drawing. <code>"fixedBox"</code> uses the <code>hitBox</code> instead, <code>"circle"</code> does not change with the angle.</li>
     <li><strong>Flips.</strong> <code>flippedX</code> and <code>flippedY</code> mirror the sprite before the rotation. The <code>origin</code> is always given in the frame as loaded, it is not mirrored.</li>
   </ul>
   <div class="demo" data-title="rotate() and origin" data-width="800" data-height="400">

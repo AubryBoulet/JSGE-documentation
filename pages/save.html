@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Save – JSGE Documentation</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+  <h1>Save</h1>
+  <p class="lead">The saved data of the game: options, best scores, unlocked levels, and the progress of the player in save slots. Kept by the browser, or by the native storage of a mobile app.</p>
+
+  <h2 id="usage">Usage</h2>
+  <pre><code class="language-js">
+import { Save } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
+
+await Save.load({ name: "my-game" });          // once, before the game starts
+
+Save.set("volume", 0.5);                       // options of the player
+const volume = Save.get("volume", 1);          // 1 when nothing is saved yet
+
+if (Save.best("bestScore", score)) showNewRecord();
+
+Save.slot(1).set("level", 3);                  // a game of the player
+const level = Save.slot(1).get("level", 1);
+  </code></pre>
+  <p><code>Save</code> is a static class. <code>Save.load()</code> reads all the saved data once and keeps it in memory: reading a value afterwards is immediate, and each change is written to the storage right after, by itself. A storage error (full, blocked) never stops the game: the data stays in memory and you are told (see <a href="#errors">Errors</a>).</p>
+  <p>The data has two parts: the <b>global data</b> (<code>Save.get</code>, <code>Save.set</code>…), shared by the whole game, for the options and the records; and the <b>slots</b> (<code>Save.slot(id)</code>), one per game of the player, for their progress.</p>
+
+  <h2 id="load">Loading</h2>
+  <p>Call <code>await Save.load({ name })</code> before using any other method: before that, they throw an error. The <code>name</code> separates your game from the other games of the same site: every key it writes starts with it.</p>
+  <table>
+    <tr><th>Option</th><th>Default</th><th>Description</th></tr>
+    <tr><td><code>name</code></td><td>required</td><td>Name of the game, a non-empty text. Changing it starts from empty saves.</td></tr>
+    <tr><td><code>version</code></td><td><code>1</code></td><td>Version of the format of your data, an integer. Raise it when you change how you store things, see <a href="#versions">Versions</a>.</td></tr>
+    <tr><td><code>migrate</code></td><td><code>null</code></td><td><code>migrate(data, fromVersion, slotId)</code>: turns data saved with an older version into data of the current one, see <a href="#versions">Versions</a>.</td></tr>
+    <tr><td><code>storage</code></td><td><code>null</code></td><td>Where the data is kept: <code>null</code> is the <code>localStorage</code> of the browser; or your own storage, see <a href="#storage">Storage</a>.</td></tr>
+    <tr><td><code>persist</code></td><td><code>false</code></td><td><code>true</code>: asks the browser not to clear the data of the site when the disk is nearly full (the browser may refuse).</td></tr>
+  </table>
+  <p><code>Save.load()</code> can be called again, for example with other options: the pending changes are written first, then everything is read again. The games made with the visual editor call it in their <code>main.js</code>, before loading the project, with the <i>saveName</i> of their <i>Game</i> settings (the name of the project folder when it is empty). To give a <code>version</code> and a <code>migrate</code> function, call it again in the <code>init(project)</code> of a script:</p>
+  <pre><code class="language-js">
+export async function init(project) {
+  await Save.load({ name: Save.gameName, version: 2, migrate });
+}
+  </code></pre>
+
+  <h2 id="global">Global data and records</h2>
+  <pre><code class="language-js">
+Save.set("keys", { jump: "Space", fire: "KeyX" });
+Save.set("unlocked", [1, 2, 3]);
+Save.has("unlocked");                          // true
+Save.remove("unlocked");
+
+Save.best("bestScore", 1200);                  // true: a new record, saved
+Save.best("bestScore", 900);                   // false: 1200 is kept
+Save.best("bestTime", 42.5, { lower: true });  // the lowest wins (a race)
+  </code></pre>
+  <p>Only JSON values can be saved: numbers (finite), texts, booleans, <code>null</code>, arrays and plain objects, as deep as you want. A function, a <code>Date</code>, a <code>Map</code>, an instance of a class, <code>undefined</code>, <code>NaN</code> or an object containing itself throws an error naming where it is (save a date as <code>Date.now()</code>). Values are copied when written and when read: changing the object you got does not change the save, call <code>set</code> again.</p>
+  <p><code>Save.best(key, value)</code> keeps a record: it writes the value only when it beats the saved one (or when there is none) and gives <code>true</code> then, to show a "new record" message.</p>
+
+  <h2 id="slots">Slots</h2>
+  <pre><code class="language-js">
+const slot = Save.slot(1);                     // or Save.slot("auto"): a number or a name
+slot.set("level", 3).set("lives", 2);
+slot.get("level", 1);                          // 3
+
+for (const { id, savedAt } of Save.slots)      // for a "Load game" menu
+  menu.add(`Slot ${id}: ${savedAt.toLocaleString()}`);
+
+Save.slot(1).copyTo(2);                        // copy a game
+Save.slot(2).delete();                         // delete it
+  </code></pre>
+  <p>A slot is created when a value is first written in it. Before that, <code>exists</code> is <code>false</code> and <code>get</code> gives the fallback. <code>Save.slot(1)</code> and <code>Save.slot("1")</code> are the same slot, and the same object while the save is loaded (after <code>Save.load()</code>, ask <code>Save.slot()</code> again). <code>Save.slots</code> lists the slots that exist, in the order they were created, with the date of their last change.</p>
+  <table>
+    <tr><th>Slot method or property</th><th>Description</th></tr>
+    <tr><td><code>get(key, fallback)</code>, <code>set(key, value)</code>, <code>remove(key)</code>, <code>has(key)</code></td><td>Like the global ones, in the slot. <code>set</code> and <code>remove</code> give the slot back (chained calls).</td></tr>
+    <tr><td><code>clear()</code></td><td>Removes every value: the slot still exists, empty.</td></tr>
+    <tr><td><code>delete()</code></td><td>Deletes the slot.</td></tr>
+    <tr><td><code>copyTo(id)</code></td><td>Copies its data into another slot, which is replaced. Gives the other slot.</td></tr>
+    <tr><td><code>id</code></td><td>Read only. The id given to <code>Save.slot()</code>.</td></tr>
+    <tr><td><code>exists</code></td><td>Read only. The slot has been created.</td></tr>
+    <tr><td><code>savedAt</code></td><td>Read only. A <code>Date</code>: its last change, <code>null</code> if it does not exist.</td></tr>
+    <tr><td><code>data</code></td><td>Read only. All its values, a copy: <code>{ key: value }</code>.</td></tr>
+  </table>
+
+  <h2 id="writing">When is it written?</h2>
+  <p>Right after your code: all the changes made in the same frame are written together, once, after it. They are also written when the page is hidden or closed (a phone that switches apps often kills the game in the background). <code>await Save.flush()</code> writes the pending changes now and waits for the storage, before leaving the page yourself for example.</p>
+  <p>Write when something happens (a level finished, a checkpoint, an option changed) rather than on every frame: a slow native storage would be busy all the time.</p>
+
+  <h2 id="versions">Versions</h2>
+  <p>Each save keeps the <code>version</code> it was written with. When you change the format of your data, raise the version and give a <code>migrate</code> function: it is called once for each part saved with an older version (the global data, with <code>slotId</code> <code>null</code>, then each slot), and the migrated data is written back with the new version.</p>
+  <pre><code class="language-js">
+await Save.load({
+  name: "my-game",
+  version: 2,
+  migrate(data, fromVersion, slotId) {
+    if (fromVersion &lt; 2 &amp;&amp; slotId !== null) {
+      data.position = { x: data.x, y: data.y };   // version 1 had x and y
+      delete data.x;
+      delete data.y;
+    }
+    return data;
+  },
+});
+  </code></pre>
+  <p>Without <code>migrate</code>, older data is kept as it is. A save that cannot be read (damaged, not written by JSGE), that <code>migrate</code> could not turn into the current version (it threw or did not give an object), or that was written by a <b>newer</b> version of the game (an older copy of the game opened after an update) is not overwritten: it is copied under its key followed by <code>:backup</code>, you are told, and the game starts without it.</p>
+
+  <h2 id="storage">Storage</h2>
+  <p>By default the data goes to the <code>localStorage</code> of the browser, under the keys <code>name:global</code>, <code>name:slot:id</code> and <code>name:index</code>. A few things to know about it:</p>
+  <ul>
+    <li>It belongs to the site (its domain): two games on the same site must have different names. A game opened from another address (<code>localhost</code>, another domain) has other saves.</li>
+    <li>It holds about 5 MB per site: plenty for progress and options, not for images.</li>
+    <li>The player can clear it (browsing data, private windows), and some browsers clear the data of a site not visited for a long time (Safari after a few weeks): <code>persist: true</code> asks the browser to keep it.</li>
+    <li>When it does not work (blocked by the browser, a sandboxed iframe), the data is kept in memory until the page closes, <code>Save.available</code> is <code>false</code> and you are told.</li>
+    <li>The player can read and change it with the tools of the browser: a save is not a safe place for a score sent to a leaderboard, or anything that must not be cheated.</li>
+  </ul>
+  <p>The <code>storage</code> option gives your own storage, an object with three methods taking and giving texts: <code>get(key)</code> (<code>null</code> when there is none), <code>set(key, text)</code> and <code>remove(key)</code>. Each may give its result directly or a promise. For a mobile app made with Capacitor, its Preferences plugin keeps the data in the native storage of the phone, safer than the <code>localStorage</code> of a web view:</p>
+  <pre><code class="language-js">
+import { Preferences } from "@capacitor/preferences";
+
+await Save.load({
+  name: "my-game",
+  storage: {
+    get: async (key) => (await Preferences.get({ key })).value,
+    set: (key, text) => Preferences.set({ key, value: text }),
+    remove: (key) => Preferences.remove({ key }),
+  },
+});
+  </code></pre>
+  <p><code>Save.memoryStorage()</code> gives a storage kept in memory, lost when the page closes: handy for tests, or to start each test with empty saves.</p>
+
+  <h2 id="errors">Errors</h2>
+  <p>A problem of the storage never throws: the game goes on with the data in memory and <code>Save.onError(error)</code> is called (by default, a warning in the console). A change that could not be written is tried again with the next change.</p>
+  <pre><code class="language-js">
+Save.onError = (error) => showMessage("Your progress could not be saved");
+  </code></pre>
+  <p>The mistakes of your code do throw: a method called before <code>Save.load()</code>, an invalid option, a key that is not a non-empty text, a value that is not JSON.</p>
+
+  <h2>Methods and properties</h2>
+  <table>
+    <tr><th>Name</th><th>Description</th></tr>
+    <tr><td><code>Save.load(options)</code></td><td>Asynchronous. Reads the saved data, see <a href="#load">Loading</a>.</td></tr>
+    <tr><td><code>Save.get(key, fallback)</code></td><td>A global value (a copy), or <code>fallback</code> (default <code>undefined</code>) when there is none.</td></tr>
+    <tr><td><code>Save.set(key, value)</code></td><td>Writes a global value (JSON only).</td></tr>
+    <tr><td><code>Save.remove(key)</code></td><td>Removes a global value.</td></tr>
+    <tr><td><code>Save.has(key)</code></td><td>There is a global value for this key.</td></tr>
+    <tr><td><code>Save.clear()</code></td><td>Removes every global value (the slots are kept).</td></tr>
+    <tr><td><code>Save.best(key, value, { lower })</code></td><td>Keeps a record, gives <code>true</code> when it is a new one, see <a href="#global">Records</a>.</td></tr>
+    <tr><td><code>Save.data</code></td><td>Read only. All the global values, a copy: <code>{ key: value }</code>.</td></tr>
+    <tr><td><code>Save.slot(id)</code></td><td>A save slot (a number or a name), see <a href="#slots">Slots</a>.</td></tr>
+    <tr><td><code>Save.slots</code></td><td>Read only. The slots that exist: <code>[{ id, savedAt }]</code>.</td></tr>
+    <tr><td><code>Save.flush()</code></td><td>Asynchronous. Writes the pending changes now.</td></tr>
+    <tr><td><code>Save.loaded</code></td><td>Read only. <code>Save.load()</code> was done.</td></tr>
+    <tr><td><code>Save.gameName</code></td><td>Read only. The <code>name</code> given to <code>Save.load()</code>, <code>null</code> before.</td></tr>
+    <tr><td><code>Save.version</code></td><td>Read only. The <code>version</code> given to <code>Save.load()</code>.</td></tr>
+    <tr><td><code>Save.available</code></td><td>Read only. The data is really kept by a storage (<code>false</code>: only in memory).</td></tr>
+    <tr><td><code>Save.onError</code></td><td>Called on a problem of the storage: <code>onError(error)</code>. <code>null</code>: a warning in the console.</td></tr>
+    <tr><td><code>Save.memoryStorage()</code></td><td>A storage kept in memory, for the <code>storage</code> option.</td></tr>
+  </table>
+  <p>In the visual editor, the <i>Game</i> line of the project tree has a <i>saveName</i> setting (written as <code>"save": { "name": … }</code> in <code>project.json</code>): the name given to <code>Save.load()</code> by the generated <code>main.js</code>.</p>
+
+  <h2>Try it</h2>
+  <p>Click the game, move the square with the arrows and catch the coins: the game saves the slot at each coin. <kbd>1</kbd> to <kbd>3</kbd> choose the slot, <kbd>R</kbd> restarts the game (the saves are read again), <kbd>D</kbd> deletes the slot. A demo of this page cannot keep data in the browser, so it uses a storage in memory: the saves last until you run it again.</p>
+  <div class="demo" data-title="Slots and records" data-width="640" data-height="360">
+<script type="text/plain">
+import { Camera, Input, Time, Save } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
+
+const canvas = document.querySelector("#gameCanvas");
+const cam = Camera.create({ canvas, dimensions: { width: 640, height: 360 }, backgroundColor: "#1d3557" });
+
+// In a game: await Save.load({ name: "coins" }) and the data stays in the browser
+const storage = Save.memoryStorage();
+await Save.load({ name: "coins", storage });
+
+const newPlayer = () => ({ x: 320, y: 180, coins: 0 });
+const randomCoin = () => ({ x: 40 + Math.random() * 560, y: 60 + Math.random() * 260 });
+let slot = Save.slot(1);
+let player = slot.get("player", newPlayer());
+let coin = randomCoin();
+let record = 0;           // time left on the "new record" message
+let restarting = false;
+
+async function restart() {
+  restarting = true;
+  await Save.load({ name: "coins", storage });   // as if the page was opened again
+  slot = Save.slot(slot.id);
+  player = slot.get("player", newPlayer());
+  restarting = false;
+}
+
+cam.onUpdate = () => {
+  if (restarting) return;
+  ["Digit1", "Digit2", "Digit3"].forEach((key, i) => {
+    if (Input.wasPressed(key)) { slot = Save.slot(i + 1); player = slot.get("player", newPlayer()); }
+  });
+  if (Input.wasPressed("KeyD")) { slot.delete(); player = newPlayer(); }
+  if (Input.wasPressed("KeyR")) return restart();
+
+  const step = 200 * Time.delta;
+  if (Input.isDown("ArrowLeft")) player.x -= step;
+  if (Input.isDown("ArrowRight")) player.x += step;
+  if (Input.isDown("ArrowUp")) player.y -= step;
+  if (Input.isDown("ArrowDown")) player.y += step;
+  player.x = Math.min(Math.max(player.x, 10), 630);
+  player.y = Math.min(Math.max(player.y, 40), 350);
+
+  if (Math.abs(player.x - coin.x) < 18 && Math.abs(player.y - coin.y) < 18) {
+    player.coins++;
+    coin = randomCoin();
+    slot.set("player", player);                        // a checkpoint: the slot is saved
+    if (Save.best("mostCoins", player.coins)) record = 1.5;
+  }
+  record = Math.max(0, record - Time.delta);
+};
+
+cam.postProcess = (camera) => {
+  const ctx = camera.cameraCtx;
+  ctx.fillStyle = "#e9c46a";
+  ctx.beginPath(); ctx.arc(coin.x, coin.y, 8, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#e63946";
+  ctx.fillRect(player.x - 10, player.y - 10, 20, 20);
+
+  ctx.fillStyle = "white";
+  ctx.font = "14px monospace";
+  ctx.fillText(`Slot ${slot.id}   coins ${player.coins}   record ${Save.get("mostCoins", 0)}`, 10, 20);
+  ctx.fillStyle = "#a8dadc";
+  Save.slots.forEach(({ id, savedAt }, i) => {
+    const coins = Save.slot(id).get("player").coins;
+    ctx.fillText(`slot ${id}: ${coins} coin${coins > 1 ? "s" : ""}, ${savedAt.toLocaleTimeString()}`, 420, 20 + i * 18);
+  });
+  ctx.fillText("Arrows: move  1-3: slot  R: restart  D: delete", 10, 350);
+  if (record > 0) { ctx.fillStyle = "#ffd166"; ctx.fillText("New record!", 270, 180); }
+};
+
+function mainLoop() {
+  cam.clear();
+  cam.flipBuffer();
+  requestAnimationFrame(mainLoop);
+}
+mainLoop();
+</script>
+  </div>
+</main>
+<script src="../assets/nav.js"></script>
+<script src="../assets/highlight.js"></script>
+<script src="../assets/demo.js"></script>
+</body>
+</html>

@@ -36,10 +36,13 @@ scene.add(platform);
     <tr><td><code>visible</code></td><td><code>true</code></td><td>Draw the element. Hidden, it still stops the entities and calls <code>onCollision</code>: an invisible wall, a trigger zone.</td></tr>
     <tr><td><code>opacity</code></td><td><code>1</code></td><td>Opacity from 0 (transparent) to 1, for example to make it blink. A value out of range is clamped (below 0: 0, above 1: 1) with a warning in the console.</td></tr>
     <tr><td><code>space</code></td><td><code>"world"</code></td><td><code>"screen"</code>: the position is in pixels of the camera and the element does not move with the scrolling (HUD icon). In screen space it blocks nothing and collides with nothing. See <a href="camera.html#screen-space">Screen space</a>.</td></tr>
+    <tr><td><code>parallax</code></td><td><code>1</code></td><td>Part of the camera scrolling the element follows: a number, or <code>{x, y}</code> for different factors on each axis. <code>0</code>: stays in place (a sky), <code>0.5</code>: a far decor, <code>1.5</code>: a foreground. Other than 1, the element is a decor: it blocks nothing and collides with nothing. See <a href="#parallax">Parallax</a>.</td></tr>
+    <tr><td><code>repeat</code></td><td><code>null</code></td><td><code>"x"</code>, <code>"y"</code> or <code>"both"</code>: the sprite is repeated side by side to fill the view along these axes (a band of hills, a sky). A repeated element is a decor and is drawn without its rotation. See <a href="#parallax">Parallax</a>.</td></tr>
     <tr><td><code>angle</code></td><td><code>0</code></td><td>Rotation in degrees, clockwise. See <a href="entity.html#rotation">Rotation</a>.</td></tr>
     <tr><td><code>origin</code></td><td><code>null</code></td><td>Point the sprite rotates around, <code>{x, y}</code> in pixels of the frame (before scaling). <code>null</code>: the center of the frame.</td></tr>
     <tr><td><code>onCollision</code></td><td><code>null</code></td><td>Function called when an entity touches the element. See <a href="#collisions">Collisions</a>.</td></tr>
     <tr><td><code>group</code></td><td><code>null</code></td><td>Kind of object, a string such as <code>"spike"</code>: the entities listing it in their <code>collidesWith</code> collide with the element. See <a href="entity.html#collisions">Collisions</a>.</td></tr>
+    <tr><td><code>shape</code></td><td><code>"box"</code></td><td>Collision shape for the overlaps with the entities: <code>"box"</code> (the hit box, turning with the element), <code>"fixedBox"</code> (the hit box, never turning) or <code>"circle"</code>. See <a href="entity.html#shapes">Collision shapes</a>.</td></tr>
     <tr><td><code>onUpdate</code></td><td><code>null</code></td><td>Behaviour of the element, called on each frame of its scene: <code>onUpdate(element)</code>. See <a href="#behaviour">Behaviour</a>.</td></tr>
     <tr><td><code>name</code></td><td><code>null</code></td><td>A name, used by <code>scene.get(name)</code>.</td></tr>
   </table>
@@ -61,8 +64,30 @@ for (let x = 0; x < 10; x++)
   <h2 id="behaviour">Behaviour (onUpdate)</h2>
   <p><code>onUpdate(element)</code> is called on each frame of the scene holding the element, before it is drawn, even when it is hidden or out of the view: a moving platform, a blinking light, a door that opens. Like for <a href="entity.html#behaviour">entities</a>, the element carries its behaviour and keeps its own state in the properties given by <code>assigns</code>. An element destroyed in its <code>onUpdate</code> is not drawn in that frame. In a <a href="project.html">Project</a> file, it is written as a handler name.</p>
 
+  <h2 id="parallax">Parallax and repeated decor</h2>
+  <p>A side-scrolling game looks deeper when the far layers move slower than the world: the sky does not move, the mountains a little, the hills a bit more, and a foreground passes in front faster than the player. <code>parallax</code> is the part of the camera scrolling an object follows:</p>
+  <ul>
+    <li><code>1</code> (default): the object moves with the world.</li>
+    <li><code>0</code>: it does not move when the camera scrolls (a sky, a moon).</li>
+    <li>Between 0 and 1: a far decor, <code>0.3</code> for mountains, <code>0.6</code> for hills.</li>
+    <li>Above 1: a foreground, passing in front faster (<code>1.3</code>).</li>
+    <li><code>{x: 0.5, y: 1}</code>: a different factor on each axis, for example a decor that scrolls slower horizontally but follows the jumps of the camera.</li>
+  </ul>
+  <p>The position stays in world coordinates: the object is drawn moved by <code>(1 - parallax)</code> times the scrolling of the camera, in whole pixels. With a <a href="camera.html#zoom">zoomed</a> camera, a layer of parallax 0 is zoomed around the center of the camera. <code>parallax</code> exists on game elements, <a href="entity.html">entities</a> (a bird flying far away) and <a href="tileMap.html">tile maps</a> (a background made of tiles). It is ignored in <a href="camera.html#screen-space">screen space</a>.</p>
+  <p><code>repeat</code> copies the sprite of an element side by side, starting from its position, to fill the view: <code>"x"</code> for a horizontal band, <code>"y"</code> for a vertical one, <code>"both"</code> for the whole view. A layer then needs one sprite, whatever the length of the level. Flips and opacity apply to every copy; the rotation is ignored.</p>
+  <pre><code class="language-js">
+const sky = GameElement.create({ sprite: skySprite, parallax: 0, repeat: "both" });
+const mountains = GameElement.create({ sprite: mountainsSprite, position: { x: 0, y: 120 }, parallax: 0.3, repeat: "x" });
+const hills = GameElement.create({ sprite: hillsSprite, position: { x: 0, y: 220 }, parallax: 0.6, repeat: "x" });
+const grass = GameElement.create({ sprite: grassSprite, position: { x: 0, y: 360 }, parallax: 1.3, repeat: "x" });
+scene.add(sky, 0); scene.add(mountains, 1); scene.add(hills, 2);
+scene.add(level, 3);   // the world: parallax 1
+scene.add(grass, 10);  // in front of the player
+  </code></pre>
+  <p>An object with a parallax other than 1, or repeated, is a <strong>decor</strong>: it stops no entity, has no gravity, collides with nothing, and the <a href="scene.html">scene bounds</a> ignore it. The drawing order is the order of the scene (its <code>zOrder</code>), not the parallax: give the far layers a low <code>zOrder</code>. The JSGEE scene view draws the objects at their world position, without the parallax; the preview shows it.</p>
+
   <h2 id="collisions">Collisions</h2>
-  <p>An element with an <code>onCollision</code> callback reacts to every entity that has <code>physic: true</code>, without registering anything on the entities. The callback is called as <code>onCollision(entity, element)</code> on every update of the entity while their hit boxes overlap, or while the element stops the entity (see <a href="#elevation">Elevation</a>). Handy for coins, spikes, finish lines or trigger zones.</p>
+  <p>An element with an <code>onCollision</code> callback reacts to every entity that has <code>physic: true</code>, without registering anything on the entities. The callback is called as <code>onCollision(entity, element, contact)</code> on every update of the entity while their <a href="entity.html#shapes">collision shapes</a> overlap, or while the element stops the entity (see <a href="#elevation">Elevation</a>). Handy for coins, spikes, finish lines or trigger zones.</p>
   <p>The other way round, an entity can react to the elements of a <code>group</code> it lists in its <code>collidesWith</code> (see <a href="entity.html#collisions">entity collisions</a>): the player's code handles every spike, the spikes need no callback. Both can be used at the same time.</p>
   <pre><code class="language-js">
 const spikes = GameElement.create({
@@ -74,7 +99,7 @@ scene.add(spikes);
   </code></pre>
   <ul>
     <li>The element must be in a scene, and visible by a camera that draws the entity during the current or the previous frame. Elements far outside the view cost nothing.</li>
-    <li>The hit box of the element is its sprite size (or its <a href="#tiles">tile</a> size) multiplied by its scale. When the element is rotated, the hit box keeps that size and only follows the rotation around the <code>origin</code> (see <a href="entity.html#rotation">Rotation</a>). The hit box of the entity comes from its current animation, or from its sprite if it is not animated.</li>
+    <li>The hit box of the element is its sprite size (or its <a href="#tiles">tile</a> size) multiplied by its scale. When the element is rotated, its collision shape turns with it (the default <code>shape</code> <code>"box"</code>); the <code>hitBox</code>, which stops the entities, keeps that size and only follows the rotation around the <code>origin</code> (see <a href="entity.html#rotation">Rotation</a>). <code>contact</code> is <code>{normal, depth}</code>, the normal pointing from the element toward the entity (see <a href="entity.html#contact">Contact</a>). The hit box of the entity comes from its current animation, or from its sprite if it is not animated.</li>
     <li>The callback runs on every update while they overlap, not only on the first contact: keep your own flag if you need a single event.</li>
     <li>Set <code>element.onCollision = null</code> to remove the callback.</li>
   </ul>
@@ -86,6 +111,7 @@ scene.add(spikes);
     <tr><td><code>assign(objects, { overwrite = false })</code></td><td>Copies the properties of the given objects onto the element.</td></tr>
     <tr><td><code>destroy()</code></td><td>Removes the element from every scene it was added to. It no longer triggers <code>onCollision</code>.</td></tr>
     <tr><td><code>clone(options, assigns)</code></td><td>Returns a copy of the element, added to no scene: its options (sprite shared), name, callbacks (<code>onCollision</code>, <code>onUpdate</code>) and a deep copy of its state. <code>options</code> and <code>assigns</code> replace the copied values. Works like <a href="entity.html#cloning">cloning an entity</a>.</td></tr>
+    <tr><td><code>overlaps(other)</code></td><td>Tells whether the <a href="entity.html#shapes">collision shapes</a> of the element and of an entity or another element overlap.</td></tr>
     <tr><td><code>rotate(angle, { relative = true })</code></td><td>Turns the element by <code>angle</code> degrees (clockwise), or sets its angle with <code>{ relative: false }</code>. Works as for <a href="entity.html#rotation">entities</a>.</td></tr>
     <tr><td><code>toJSON()</code></td><td>Returns the options of <code>GameElement.create()</code> describing the element, the sprite given by its name and the properties added with <code>assign()</code> in <code>assigns</code>. Used by <a href="project.html">Project</a>.</td></tr>
   </table>
@@ -96,6 +122,8 @@ scene.add(spikes);
     <tr><td><code>sprite</code>, <code>position</code>, <code>scale</code></td><td>The sprite, the top-left position <code>{x, y}</code> and the size multiplier.</td></tr>
     <tr><td><code>hitBox</code></td><td>Read-only <code>{left, right, top, bottom}</code> in world coordinates: the tile or the whole sprite, scaled and moved by the rotation.</td></tr>
     <tr><td><code>visible</code>, <code>opacity</code>, <code>space</code></td><td>See the creation options. Changing <code>space</code> does not convert the position (see <code>camera.worldToScreen()</code>).</td></tr>
+    <tr><td><code>parallax</code></td><td><code>{x, y}</code> (a copy); set a number or <code>{x, y}</code>. See <a href="#parallax">Parallax</a>.</td></tr>
+    <tr><td><code>repeat</code></td><td><code>"x"</code>, <code>"y"</code>, <code>"both"</code> or <code>null</code>. See <a href="#parallax">Parallax</a>.</td></tr>
     <tr><td><code>tile</code></td><td>Number of the tile drawn, or <code>null</code> for the whole sprite. See <a href="#tiles">Tiles</a>.</td></tr>
     <tr><td><code>elevation</code></td><td>Number. See <a href="#elevation">Elevation</a>.</td></tr>
     <tr><td><code>oneWay</code></td><td>Side the element blocks from, or <code>null</code>. See <a href="entity.html#one-way">One-way platforms</a>.</td></tr>
@@ -104,6 +132,7 @@ scene.add(spikes);
     <tr><td><code>angle</code></td><td>Read-only. Rotation in degrees, clockwise, between 0 and 360. Change it with <code>rotate()</code>.</td></tr>
     <tr><td><code>origin</code></td><td>Rotation point <code>{x, y}</code> in pixels of the sprite, or <code>null</code> for the center.</td></tr>
     <tr><td><code>onCollision</code></td><td>See <a href="#collisions">Collisions</a>.</td></tr>
+    <tr><td><code>shape</code>, <code>collisionShape</code></td><td>The collision shape option, and the shape in world coordinates (read-only), as for <a href="entity.html#shapes">entities</a>.</td></tr>
     <tr><td><code>onUpdate</code></td><td>Behaviour callback <code>(element)</code>, or <code>null</code>. See <a href="#behaviour">Behaviour</a>.</td></tr>
     <tr><td><code>group</code></td><td>Kind of object (string or <code>null</code>), see the creation options.</td></tr>
     <tr><td><code>name</code></td><td>Name of the element (string or <code>null</code>).</td></tr>
@@ -195,6 +224,83 @@ cam.postProcess = (camera) => {
   camera.cameraCtx.fillStyle = "white";
   camera.cameraCtx.font = "22px sans-serif";
   camera.cameraCtx.fillText("Gems: " + score + " / 10", 20, 380);
+};
+
+function mainLoop() {
+  cam.clear();
+  scene.draw(cam);
+  cam.flipBuffer();
+  requestAnimationFrame(mainLoop);
+}
+mainLoop();
+</script>
+  </div>
+  <h2>Try it: parallax layers</h2>
+  <p>Five layers of repeated elements, each made of one sprite: the sky does not move (0), the mountains (0.3) and the hills (0.6) are slower than the ground (1), the bushes in front (1.3) are faster. The camera follows the runner. Click the demo, then use <kbd>←</kbd> / <kbd>→</kbd> to change direction and <kbd>Space</kbd> to stop.</p>
+  <div class="demo" data-title="Parallax layers" data-width="1000" data-height="400">
+<script type="text/plain">
+import { Camera, Sprite, Scene, Entity, GameElement } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
+
+const canvas = document.querySelector("#gameCanvas");
+const cam = Camera.create({ canvas, position: { x: 0, y: 0 }, dimensions: { width: 1000, height: 400 }, backgroundColor: "#000" });
+
+// A sprite drawn by a function
+function paint(width, height, draw) {
+  const sprite = Sprite.create({ dimensions: { width, height } });
+  draw(sprite.ctx);
+  return sprite;
+}
+const sky = paint(8, 400, (ctx) => {
+  const gradient = ctx.createLinearGradient(0, 0, 0, 400);
+  gradient.addColorStop(0, "#1d3557"); gradient.addColorStop(1, "#f4a261");
+  ctx.fillStyle = gradient; ctx.fillRect(0, 0, 8, 400);
+});
+const sun = paint(80, 80, (ctx) => { ctx.fillStyle = "#ffe8a3"; ctx.beginPath(); ctx.arc(40, 40, 36, 0, 2 * Math.PI); ctx.fill(); });
+const mountains = paint(600, 200, (ctx) => {
+  ctx.fillStyle = "#6d597a";
+  [[0, 300, 60], [200, 480, 10], [380, 600, 90]].forEach(([left, right, top]) => {
+    ctx.beginPath(); ctx.moveTo(left, 200); ctx.lineTo((left + right) / 2, top); ctx.lineTo(right, 200); ctx.fill();
+  });
+});
+const hills = paint(400, 120, (ctx) => {
+  ctx.fillStyle = "#3a7d44";
+  [[100, 70], [300, 40]].forEach(([x, y]) => { ctx.beginPath(); ctx.ellipse(x, 120, 100, 120 - y, 0, Math.PI, 2 * Math.PI); ctx.fill(); });
+});
+const ground = paint(100, 60, (ctx) => {
+  ctx.fillStyle = "#8d5524"; ctx.fillRect(0, 0, 100, 60);
+  ctx.fillStyle = "#5c9e31"; ctx.fillRect(0, 0, 100, 12);
+  ctx.fillStyle = "#6f4518"; ctx.fillRect(10, 30, 20, 8); ctx.fillRect(60, 44, 16, 8);
+});
+const bushes = paint(500, 70, (ctx) => {
+  ctx.fillStyle = "#1b4332";
+  [[60, 30], [110, 40], [380, 34]].forEach(([x, r]) => { ctx.beginPath(); ctx.arc(x, 70, r, Math.PI, 2 * Math.PI); ctx.fill(); });
+});
+
+const scene = Scene.create();
+scene.add(GameElement.create({ sprite: sky, parallax: 0, repeat: "both" }), 0);
+scene.add(GameElement.create({ sprite: sun, position: { x: 780, y: 40 }, parallax: 0 }), 1);
+scene.add(GameElement.create({ sprite: mountains, position: { x: 0, y: 140 }, parallax: 0.3, repeat: "x" }), 2);
+scene.add(GameElement.create({ sprite: hills, position: { x: 0, y: 240 }, parallax: 0.6, repeat: "x" }), 3);
+scene.add(GameElement.create({ sprite: ground, position: { x: 0, y: 340 }, repeat: "x" }), 4);  // parallax 1: the world
+scene.add(GameElement.create({ sprite: bushes, position: { x: 0, y: 340 }, parallax: 1.3, repeat: "x" }), 10);
+
+// The runner: no physics, it moves at its velocity and the camera follows it
+const runner = Entity.create({ sprite: paint(30, 40, (ctx) => { ctx.fillStyle = "#e63946"; ctx.fillRect(0, 0, 30, 40); }),
+  position: { x: 485, y: 300 }, velocity: { x: 4, y: 0 } });
+scene.add(runner, 5);
+cam.follow(runner, { bounds: { x: -1e6, y: 0, width: 2e6, height: 400 } });  // horizontal scrolling only
+
+addEventListener("keydown", (e) => {
+  if (e.key === "ArrowLeft") runner.velocity = { x: -4, y: 0 };
+  if (e.key === "ArrowRight") runner.velocity = { x: 4, y: 0 };
+  if (e.key === " ") runner.velocity = { x: 0, y: 0 };
+  if (["ArrowLeft", "ArrowRight", " "].includes(e.key)) e.preventDefault();
+});
+
+cam.postProcess = (camera) => {
+  camera.cameraCtx.fillStyle = "white";
+  camera.cameraCtx.font = "16px sans-serif";
+  camera.cameraCtx.fillText("sky 0 · mountains 0.3 · hills 0.6 · ground 1 · bushes 1.3", 20, 28);
 };
 
 function mainLoop() {

@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Display – JSGE Documentation</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+  <h1>Display</h1>
+  <p class="lead">The game in the window: it fills the page keeping its ratio, with sharp pixels for pixel art, and goes fullscreen with a key.</p>
+
+  <h2 id="usage">Usage</h2>
+  <pre><code class="language-js">
+import { Display } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
+
+const canvas = document.querySelector("#gameCanvas");   // width="320" height="180": the resolution of the game
+Display.fit(canvas, { mode: "pixel", fullscreenKey: "KeyF" });
+  </code></pre>
+  <p><code>Display</code> is a static class: call <code>Display.fit()</code> once, with the canvas of your cameras. The canvas keeps its resolution (its <code>width</code> and <code>height</code> attributes, the size of your game): only its size on the page changes. The game is drawn exactly as before, then scaled by the browser, and the mouse, the touches and the clicks on the buttons still land on the right pixel of the game. The size is computed again when the window is resized, when the page is zoomed, when the window goes to another screen, on entering and leaving the fullscreen, and when the size of the canvas changes.</p>
+  <p>Add a viewport to your page, so that a phone does not show it as a desktop page: <code>&lt;meta name="viewport" content="width=device-width, initial-scale=1"&gt;</code>.</p>
+
+  <h2 id="options">Options</h2>
+  <table>
+    <tr><th>Option</th><th>Default</th><th>Description</th></tr>
+    <tr><td><code>mode</code></td><td><code>"fit"</code></td><td>How the game fills the window, see <a href="#modes">Modes</a>.</td></tr>
+    <tr><td><code>background</code></td><td><code>"#000"</code></td><td>Color of the page around the game (the bands). <code>null</code>: the page keeps its own.</td></tr>
+    <tr><td><code>smoothing</code></td><td><code>null</code></td><td><code>true</code>: the scaled game is smoothed; <code>false</code>: sharp pixels. <code>null</code> (auto): sharp in <code>"pixel"</code> mode, else like the <code>smoothing</code> of the camera of the canvas (a pixel art camera stays sharp).</td></tr>
+    <tr><td><code>fullscreenKey</code></td><td><code>null</code></td><td>A key, a button or an <a href="input.html">action</a> (<code>"KeyF"</code>, <code>"PadSelect"</code>, <code>"fullscreen"</code>) that enters or leaves the fullscreen when it is pressed. Checked once per frame of the game, also while it is paused (see <a href="time.html#pause">Time</a>).</td></tr>
+  </table>
+  <p>Each option is also a property that can be read and changed later: <code>Display.mode = "stretch"</code>. An unknown option or an invalid value throws an error.</p>
+
+  <h2 id="modes">Modes</h2>
+  <table>
+    <tr><th>Mode</th><th>The game…</th></tr>
+    <tr><td><code>"fit"</code></td><td>is as big as possible while keeping its ratio, centered, with bands of the <code>background</code> color on two sides. Suits every game.</td></tr>
+    <tr><td><code>"pixel"</code></td><td>is scaled by a whole number only: each pixel of the game is exactly 2, 3, 4… pixels of the screen, so pixel art stays perfectly sharp and regular. The scale is counted in real pixels of the screen (<code>devicePixelRatio</code>: phones, zoomed pages), and the game is placed on whole pixels. The bands are bigger than with <code>"fit"</code>. When the window is smaller than the game, it is shrunk like with <code>"fit"</code>.</td></tr>
+    <tr><td><code>"stretch"</code></td><td>fills the whole window: its ratio is not kept, the game is deformed.</td></tr>
+    <tr><td><code>"none"</code></td><td>is left as the page shows it: Display gives the canvas its own styles back.</td></tr>
+  </table>
+  <p>The game is placed with CSS (<code>position: fixed</code>, centered): it is meant for a page that shows only the game. In a page with other content, keep <code>"none"</code> and size the canvas yourself.</p>
+
+  <h2 id="fullscreen">Fullscreen</h2>
+  <pre><code class="language-js">
+Display.fit(canvas, { fullscreenKey: "fullscreen" });
+Input.bind("fullscreen", ["KeyF", "PadSelect"]);      // or an action of the project file
+
+pauseButton.onClick = () => Display.toggleFullscreen(); // or from a button
+  </code></pre>
+  <p>Browsers only allow the fullscreen right after an action of the player: a click, a touch or a key. Call <code>Display.fullscreen()</code> or <code>toggleFullscreen()</code> in a click handler, an <code>onClick</code>, or in your game code after <code>Input.wasPressed()</code>; at the start of the game or in a timer, it is refused and the promise gives <code>false</code>. iPhones do not allow the fullscreen of a page (<code>Display.fullscreenEnabled</code> is <code>false</code>). The game keeps its mode in fullscreen. A game shown in an <code>&lt;iframe&gt;</code> needs <code>allow="fullscreen"</code> on it.</p>
+
+  <h2>Methods and properties</h2>
+  <table>
+    <tr><th>Name</th><th>Description</th></tr>
+    <tr><td><code>Display.fit(canvas, options)</code></td><td>Makes the game fill the window. Called again with another canvas, the first one is released.</td></tr>
+    <tr><td><code>Display.update()</code></td><td>Computes the size again (done by itself, see <a href="#usage">Usage</a>).</td></tr>
+    <tr><td><code>Display.release()</code></td><td>Stops: the canvas gets its styles back, the page its background.</td></tr>
+    <tr><td><code>Display.fullscreen()</code></td><td>Asynchronous. Shows the game in fullscreen. Gives <code>true</code> when it is, <code>false</code> when it was refused.</td></tr>
+    <tr><td><code>Display.exitFullscreen()</code></td><td>Asynchronous. Leaves the fullscreen.</td></tr>
+    <tr><td><code>Display.toggleFullscreen()</code></td><td>Asynchronous. Enters or leaves the fullscreen. Gives <code>true</code> when in fullscreen.</td></tr>
+    <tr><td><code>Display.isFullscreen</code></td><td>Read only. The page is in fullscreen.</td></tr>
+    <tr><td><code>Display.fullscreenEnabled</code></td><td>Read only. The browser allows the fullscreen.</td></tr>
+    <tr><td><code>Display.mode</code>, <code>background</code>, <code>smoothing</code>, <code>fullscreenKey</code></td><td>The <a href="#options">options</a>, also before <code>fit()</code>.</td></tr>
+    <tr><td><code>Display.canvas</code></td><td>Read only. The canvas given to <code>fit()</code>, <code>null</code> before or after <code>release()</code>.</td></tr>
+    <tr><td><code>Display.rect</code></td><td>Read only. Place and size of the canvas on the page, in CSS pixels: <code>{x, y, width, height}</code> (a copy).</td></tr>
+    <tr><td><code>Display.scale</code></td><td>Read only. Size of one pixel of the game on the page, in CSS pixels (<code>3</code>: three times bigger).</td></tr>
+    <tr><td><code>Display.onResize</code></td><td>Called after the game changed its place or size on the page: <code>onResize(Display)</code>. <code>null</code>: none.</td></tr>
+  </table>
+  <p>In a <a href="project.html">project file</a>, the key <code>display</code> holds these settings (<code>{ "mode": "pixel", "fullscreenKey": "fullscreen" }</code>). <code>Project.load()</code> reads them but does not apply them: call <code>Display.fit(canvas, project.display ?? {})</code>. The games made with the visual editor do it (its <i>Game</i> settings).</p>
+
+  <h2>Try it</h2>
+  <p>A pixel art game of 160 × 120 pixels in a wider window: click it, then press <kbd>1</kbd> to <kbd>4</kbd> to change the mode, and <kbd>F</kbd> for the fullscreen (<kbd>Escape</kbd> leaves it). Resize the browser window to see the game follow.</p>
+  <div class="demo" data-title="Modes and fullscreen" data-width="800" data-height="400">
+<script type="text/plain">
+import { Camera, Sprite, Scene, GameElement, Display, Input, Time } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
+
+const canvas = document.querySelector("#gameCanvas");
+canvas.width = 160;                      // the resolution of the game
+canvas.height = 120;
+const cam = Camera.create({ canvas, dimensions: { width: 160, height: 120 }, backgroundColor: "#2b2d42", smoothing: false });
+Display.fit(canvas, { mode: "pixel", background: "#111", fullscreenKey: "KeyF" });
+
+// A small ghost drawn pixel by pixel
+const ghost = Sprite.create({ dimensions: { width: 8, height: 8 } });
+["..####..", ".######.", "##.##.##", "########", "########", "########", "#.##.##.", "........"].forEach((row, y) =>
+  [...row].forEach((c, x) => { if (c === "#") { ghost.ctx.fillStyle = "#e9c46a"; ghost.ctx.fillRect(x, y, 1, 1); } }));
+const scene = Scene.create();
+scene.add(GameElement.create({ sprite: ghost, position: { x: 76, y: 56 },
+  onUpdate: (el) => { el.position.y = 56 + Math.round(Math.sin(Time.now * 3) * 8); } }));
+
+const modes = ["fit", "pixel", "stretch", "none"];
+cam.onUpdate = () => {
+  modes.forEach((mode, i) => { if (Input.wasPressed(`Digit${i + 1}`)) Display.mode = mode; });
+};
+cam.postProcess = (camera) => {
+  const ctx = camera.cameraCtx;
+  ctx.fillStyle = "white";
+  ctx.font = "8px monospace";
+  ctx.fillText(`${Display.mode}  x${Display.scale.toFixed(2)}`, 4, 10);
+  ctx.fillText("1-4: mode  F: fullscreen", 4, 114);
+};
+
+function mainLoop() {
+  cam.clear();
+  scene.draw(cam);
+  cam.flipBuffer();
+  requestAnimationFrame(mainLoop);
+}
+mainLoop();
+</script>
+  </div>
+</main>
+<script src="../assets/nav.js"></script>
+<script src="../assets/highlight.js"></script>
+<script src="../assets/demo.js"></script>
+</body>
+</html>

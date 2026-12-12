@@ -5,7 +5,7 @@
 document.querySelectorAll(".demo").forEach(el => {
   const init = el.querySelector('script[type="text/plain"]').textContent.trim();
   const w = +el.dataset.width || 800, h = +el.dataset.height || 600, fixed = el.hasAttribute("data-fixed");
-  el.innerHTML = `<header><b></b><button class="reset">Reset</button><button class="run">▶ Run</button></header><textarea spellcheck="false"></textarea><iframe sandbox="allow-scripts" allow="gamepad" title="Result"></iframe>`;
+  el.innerHTML = `<header><b></b><button class="reset">Reset</button><button class="run">▶ Run</button></header><textarea spellcheck="false"></textarea><iframe sandbox="allow-scripts" allow="gamepad; fullscreen" title="Result"></iframe>`;
   const [ta, fr] = [el.querySelector("textarea"), el.querySelector("iframe")];
   el.querySelector("b").textContent = el.dataset.title || "Interactive example";
   if (fixed) { fr.style.aspectRatio = "auto"; fr.style.height = h + "px"; fr.style.maxHeight = "none"; }

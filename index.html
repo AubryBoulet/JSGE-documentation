@@ -32,6 +32,8 @@
     <div class="card"><h3>🔤 Texts and buttons</h3><p>Texts with effects (wave, shake, blink, colors), buttons and text areas. <a href="pages/text.html">Text</a></p></div>
     <div class="card"><h3>🔄 Transitions</h3><p>A large library of easing functions. <a href="pages/transition.html">Transition</a></p></div>
     <div class="card"><h3>⏱️ Game clock</h3><p>Game time, timers (<code>Time.after</code>, <code>Time.every</code>) and a pause in one line: the game is drawn but stops, a pause menu scene keeps running. <a href="pages/time.html">Time</a></p></div>
+    <div class="card"><h3>🖥️ Display</h3><p>The game fills the window keeping its ratio, whole scales for sharp pixel art, fullscreen on a key. <a href="pages/display.html">Display</a></p></div>
+    <div class="card"><h3>💾 Save</h3><p>Options, best scores and save slots kept by the browser or the native storage of a mobile app, written by themselves, older saves migrated, never lost on an error. <a href="pages/save.html">Save</a></p></div>
   </div>
   <p>The game keeps its frame rate (<code>targetFPS</code>, 60 by default) on every screen: it runs at the same speed on a 60 Hz, 75 Hz or 144 Hz screen.</p>
 
@@ -53,7 +55,7 @@
   <p><code>@main</code> always serves the latest version. To keep a game on a fixed version, use a commit or a tag instead of <code>main</code> in the URL. The engine uses ES modules: open your page through a local web server (for example <code>npx serve</code>), not as a <code>file://</code> page.</p>
   <p>For development, clone the repository (<code>git clone https://github.com/AubryBoulet/JSGE.git</code>) and import from <code>JSGE/jsge.js</code>, the entry point that re-exports every class:</p>
   <div class="chips">
-    <span>Camera</span><span>Scene</span><span>Entity</span><span>Sprite</span><span>Text</span><span>Button</span><span>TextArea</span><span>GameElement</span><span>Transition</span><span>Time</span><span>ParticleEmitter</span><span>Project</span><span>TileMap</span>
+    <span>Camera</span><span>Scene</span><span>Entity</span><span>Sprite</span><span>Text</span><span>Button</span><span>TextArea</span><span>GameElement</span><span>Transition</span><span>Time</span><span>Display</span><span>Save</span><span>ParticleEmitter</span><span>Project</span><span>TileMap</span>
   </div>
 
   <h2>Creating objects</h2>

@@ -59,6 +59,7 @@ ground.tileCount;   // number of tiles in the image
     <tr><td><code>spacing</code></td><td><code>0</code></td><td>Pixels between two tiles.</td></tr>
     <tr><td><code>elevations</code></td><td><code>{}</code></td><td>Height of the tiles, <code>{ tileNumber: elevation }</code>: the tiles not listed are at 0 (floor). A cell of a <a href="tileMap.html">TileMap</a> stops the entities whose <code>blockedAt</code> is lower or equal to its elevation (see <a href="entity.html#blocking">Blocking</a>).</td></tr>
     <tr><td><code>oneWay</code></td><td><code>{}</code></td><td>Tiles that block from one side only, <code>{ tileNumber: "top" | "bottom" | "left" | "right" }</code>: a <code>"top"</code> plank is a platform the entities jump through from below and land on (see <a href="entity.html#one-way">One-way platforms</a>). The tiles not listed block from every side.</td></tr>
+    <tr><td><code>slopes</code></td><td><code>{}</code></td><td>Tiles whose solid part is under a slanted line, <code>{ tileNumber: [leftHeight, rightHeight] }</code>, heights from 0 (bottom of the tile) to 1 (top): <code>[0, 1]</code> a 45° slope going up to the right, <code>[0, 0.5]</code> then <code>[0.5, 1]</code> a gentle slope on two tiles. <code>{ tileNumber: { ceiling: [leftHeight, rightHeight] } }</code> is a slanted ceiling, the heights taken from the top. A slope blocks with its elevation. See <a href="entity.html#slopes">Slopes</a>. The tiles not listed are full squares.</td></tr>
   </table>
   <p>A tileset cannot be animated: use an animated sprite and an <a href="entity.html">Entity</a> for animated objects. <code>sprite.tiles = null</code> removes the grid.</p>
   <p>When a tile is drawn bigger than its image with smoothing on, the pixels next to it in the tileset can bleed on its edges. A <a href="tileMap.html#smoothing">TileMap</a> is drawn with sharp pixels by default for this reason. To draw smoothed tiles, leave some <code>spacing</code> between the tiles, filled with the edge pixels of each tile.</p>
@@ -82,6 +83,7 @@ ground.tileCount;   // number of tiles in the image
     <tr><td><code>tileRect(index)</code></td><td>Part of the image of a tile: <code>{x, y, width, height}</code> in pixels.</td></tr>
     <tr><td><code>tileElevation(index)</code></td><td>Elevation of a tile, 0 when it is not listed in <code>elevations</code>.</td></tr>
     <tr><td><code>tileOneWay(index)</code></td><td>Side a tile blocks from, <code>null</code> when it is not listed in <code>oneWay</code>.</td></tr>
+    <tr><td><code>tileSlope(index)</code></td><td>Slope of a tile, <code>{kind: "floor" | "ceiling", left, right}</code>, or <code>null</code> for a full square.</td></tr>
   </table>
   <p><code>sprite.toJSON()</code> returns the options of <code>Sprite.load()</code> describing the sprite (<code>name</code>, <code>src</code>, <code>animate</code>, <code>animations</code>, <code>tiles</code>). The drawing of a sprite made with <code>Sprite.create()</code> is not included: only its <code>dimensions</code>. See <a href="project.html">Project</a>.</p>
 
