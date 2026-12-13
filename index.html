@@ -9,7 +9,7 @@
 </head>
 <body>
 <main>
-  <span class="badge">v0.2 · alpha</span><span class="badge">ES6+</span><span class="badge">0 dependencies</span>
+  <span class="badge">v1.0 · beta 1</span><span class="badge">ES6+</span><span class="badge">0 dependencies</span>
   <h1>🎮 JSGE</h1>
   <p class="lead"><strong>Just a Simple Game Engine</strong>: a lightweight 2D game engine written in pure JavaScript (ES6+), with zero dependencies. It draws on an HTML canvas and runs in any modern browser, without a build step.</p>
   <p>It’s a good fit for prototyping game mechanics, learning game development, personal projects or small HTML5 games, and experimenting with canvas, particles and lights.</p>
@@ -23,7 +23,7 @@
     <div class="card"><h3>🗺️ Tile maps</h3><p>Tilesets and maps with several layers; only the visible cells are drawn. Pathfinding around the walls, flow fields for hordes, and entities that walk the way or chase the target. <a href="pages/tileMap.html">TileMap</a></p></div>
     <div class="card"><h3>🛤️ Paths</h3><p>Lines drawn in the scene, straight or curved, followed by the entities: patrols, moving platforms, waves of enemies. Once, in a loop or there and back, the sprite turned toward its moves. <a href="pages/path.html">Path</a></p></div>
     <div class="card"><h3>🖼️ Sprites and animations</h3><p>Sprite sheets, named animations, hitboxes per frame. <a href="pages/sprite.html">Sprite</a></p></div>
-    <div class="card"><h3>📹 Cameras</h3><p>Scrolling, an entity followed with a dead zone and smoothing, nested cameras for parallax and filters, animated backgrounds. <a href="pages/camera.html">Camera</a></p></div>
+    <div class="card"><h3>📹 Cameras</h3><p>Scrolling, an entity followed with a dead zone and smoothing, zoom, shake, flash and fades, parallax layers, nested cameras, animated backgrounds. <a href="pages/camera.html">Camera</a></p></div>
     <div class="card"><h3>🎭 Scenes</h3><p>Objects sorted by z-order, scene changes (<code>project.goTo</code>), menus and dialogs over the game (<code>project.openScene</code>), bounds of the level. <a href="pages/scene.html">Scene</a></p></div>
     <div class="card"><h3>📦 Projects</h3><p>A whole game (sprites, sounds, input actions, cameras, scenes, templates) saved to and loaded from JSON. <a href="pages/project.html">Project</a></p></div>
     <div class="card"><h3>🔊 Sounds</h3><p>Sound effects and music, played several times at once, loops, pause and resume, volumes and mute, unlocked at the first click of the player. <a href="pages/sound.html">Sound</a></p></div>
@@ -38,6 +38,7 @@
     <div class="card"><h3>💾 Save</h3><p>Options, best scores and save slots kept by the browser or the native storage of a mobile app, written by themselves, older saves migrated, never lost on an error. <a href="pages/save.html">Save</a></p></div>
   </div>
   <p>The game keeps its frame rate (<code>targetFPS</code>, 60 by default) on every screen: it runs at the same speed on a 60 Hz, 75 Hz or 144 Hz screen.</p>
+  <p>🐕 <strong>See it in action: <a href="https://war-dog.netlify.app/">play War Dog</a></strong>, a game of seven levels made with JSGE (<a href="https://github.com/AubryBoulet/JSGE/tree/main/exemples/war-dog">source code</a>).</p>
 
   <h2>Installation</h2>
   <p>The quickest way is to import JSGE from the jsDelivr CDN, in an ES module.</p>
@@ -54,10 +55,10 @@
   });
 &lt;/script>
   </code></pre>
-  <p><code>@main</code> always serves the latest version. To keep a game on a fixed version, use a commit or a tag instead of <code>main</code> in the URL. The engine uses ES modules: open your page through a local web server (for example <code>npx serve</code>), not as a <code>file://</code> page.</p>
+  <p><code>@main</code> always serves the latest stable version. To keep a game on a fixed version, put its tag instead of <code>main</code> in the URL: <code>JSGE@v1.0.0-beta.1</code>. The <a href="https://github.com/AubryBoulet/JSGE/blob/main/CHANGELOG.md">changelog</a> lists what each version changes. The engine uses ES modules: open your page through a local web server (for example <code>npx serve</code>), not as a <code>file://</code> page.</p>
   <p>For development, clone the repository (<code>git clone https://github.com/AubryBoulet/JSGE.git</code>) and import from <code>JSGE/jsge.js</code>, the entry point that re-exports every class:</p>
   <div class="chips">
-    <span>Camera</span><span>Scene</span><span>Entity</span><span>Sprite</span><span>Text</span><span>Button</span><span>TextArea</span><span>GameElement</span><span>Transition</span><span>Time</span><span>Display</span><span>Save</span><span>ParticleEmitter</span><span>Project</span><span>TileMap</span>
+    <span>Camera</span><span>Scene</span><span>Entity</span><span>Sprite</span><span>Text</span><span>Button</span><span>TextArea</span><span>GameElement</span><span>Transition</span><span>Time</span><span>Display</span><span>Save</span><span>ParticleEmitter</span><span>Project</span><span>TileMap</span><span>Path</span><span>Sound</span><span>Input</span><span>Light</span><span>Gadget</span>
   </div>
 
   <h2>Creating objects</h2>
@@ -144,7 +145,7 @@ gameLoop();
         <li>Private methods (starting with <code>_</code> or <code>#</code>): incorrect use can crash the engine.</li>
         <li>Drawing a <code>GameElement</code> without a <code>Scene</code>: elements have no <code>draw()</code> method of their own, and they only act as ground or trigger collisions while they are in a scene.</li>
         <li>Using <code>moveCamera()</code> for scrolling: it moves the camera on the canvas. Use <code>camera.follow()</code> or <code>camera.scrollX()</code> / <code>scrollY()</code> instead (see <a href="pages/camera.html#scrolling">Scrolling</a>).</li>
-        <li>Deprecated APIs: they still work in 0.2 and log a warning (for example <code>addColisionWithEntity()</code>, replaced by <code>group</code> / <code>collidesWith</code> / <code>onCollision</code>). The <a href="pages/migration.html">migration guide</a> lists them.</li>
+        <li>Deprecated APIs: they still work and log a warning (for example <code>addColisionWithEntity()</code>, replaced by <code>group</code> / <code>collidesWith</code> / <code>onCollision</code>). The <a href="pages/migration.html">migration guide</a> lists them.</li>
       </ul>
     </div>
   </div>
@@ -154,12 +155,11 @@ gameLoop();
     <tr><th>Version</th><th>Content</th><th>Status</th></tr>
     <tr><td>0.1</td><td>Core engine: particles, basic lighting, cameras, scenes</td><td>✅ Done</td></tr>
     <tr><td>0.2 alpha</td><td>Options API (<code>create({...})</code>), tile maps, blocking and gravity, groups and collisions with a spatial grid, camera following, templates and JSON projects, same speed on every screen</td><td>✅ Done</td></tr>
-    <tr><td>0.2.x alpha</td><td>One-way platforms crossed from below (<code>dropThrough()</code>), anchoring (<code>attachTo()</code>: an object attached to another), moving platforms carrying entities</td><td>✅ Current</td></tr>
-    <tr><td>Beta</td><td>Sound, input (keyboard, mouse, touch, gamepads, touch controls, gestures), lights casting shadows, pathfinding on tile maps</td><td>🚧 In progress</td></tr>
-    <tr><td>Later</td><td>Particle improvements</td><td>⏳ Future</td></tr>
-    <tr><td>1.0</td><td>Stable version with the full feature set</td><td>⏳ Future</td></tr>
+    <tr><td>1.0 beta 1</td><td>Sound, input (keyboard, mouse, touch, gamepads), saves, game clock, screen scaling, menus, scenes over the game, paths and pathfinding, slopes, one-way and moving platforms, collision shapes, lights with shadows, camera effects, parallax</td><td>✅ Current</td></tr>
+    <tr><td>Next betas</td><td>Fixes, and improvements on the <a href="pages/limitations.html">known limitations</a></td><td>⏳ Future</td></tr>
+    <tr><td>1.0</td><td>Stable version: the API no longer changes</td><td>⏳ Future</td></tr>
   </table>
-  <p>⚠️ JSGE is in alpha: the main features are there, but the API may still change before 1.0 (deprecated APIs log a warning before they are removed). Use it for prototypes, game jams and personal projects; it is not recommended for production yet. The <a href="pages/limitations.html">known limitations</a> tell what is still missing.</p>
+  <p>⚠️ JSGE is in beta: the main features are there and a complete game was made with it, but the API may still change a little before 1.0 (deprecated APIs log a warning before they are removed). For a game you publish, use the URL of a fixed version rather than <code>@main</code>. The <a href="pages/limitations.html">known limitations</a> tell what is still missing.</p>
 
   <footer>Found a bug, have an idea, or a correction for this documentation? Open an <a href="https://github.com/AubryBoulet/JSGE/issues">issue</a> or a pull request.</footer>
 </main>
