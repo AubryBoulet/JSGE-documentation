@@ -33,14 +33,18 @@ function mainLoop() {
     <tr><td><code>name</code></td><td><code>null</code></td><td>Name of the scene, to find it in a <a href="project.html">Project</a>.</td></tr>
     <tr><td><code>camera</code></td><td><code>null</code></td><td>The camera the scene is drawn in when <code>draw()</code> is called without argument.</td></tr>
     <tr><td><code>script</code></td><td><code>null</code></td><td>Path of the script module of the scene. The engine does not use it: it is kept in project files for the visual editor.</td></tr>
-    <tr><td><code>onEnter</code></td><td><code>null</code></td><td>Called when the scene becomes the current scene of its <a href="project.html#screens">project</a> (<code>project.goTo()</code>): <code>onEnter(scene, previousScene)</code>, <code>previousScene</code> being <code>null</code> at the start of the game.</td></tr>
-    <tr><td><code>onLeave</code></td><td><code>null</code></td><td>Called when the game goes to another scene: <code>onLeave(scene, nextScene)</code>.</td></tr>
+    <tr><td><code>onEnter</code></td><td><code>null</code></td><td>Called when the scene becomes the current scene of its <a href="project.html#screens">project</a> (<code>project.goTo()</code>), or is <a href="project.html#over">opened over another one</a> (<code>project.openScene()</code>): <code>onEnter(scene, previousScene)</code>, <code>previousScene</code> being <code>null</code> at the start of the game.</td></tr>
+    <tr><td><code>onLeave</code></td><td><code>null</code></td><td>Called when the game goes to another scene, or when the scene opened over another one is closed: <code>onLeave(scene, nextScene)</code>.</td></tr>
     <tr><td><code>onUpdate</code></td><td><code>null</code></td><td>Called on each frame of the camera drawing the scene, after the camera <code>onUpdate</code> and before the drawing: <code>onUpdate(scene)</code>. It follows the <code>targetFPS</code> of the camera, and is not called when the scene is not drawn. The game code of a screen goes here, instead of the <code>onUpdate</code> of a camera shared by several screens.</td></tr>
     <tr><td><code>bounds</code></td><td><code>null</code></td><td>Limits of the world <code>{x, y, width, height}</code>. An entity entirely out of them is removed from the scene. <code>null</code>: no limit. See <a href="#bounds">Bounds</a>.</td></tr>
     <tr><td><code>onLeaveBounds</code></td><td><code>null</code></td><td>Called once when an entity or an element gets entirely out of the bounds: <code>onLeaveBounds(object, scene)</code>. Return <code>false</code> to keep an entity.</td></tr>
     <tr><td><code>pauseMode</code></td><td><code>"pause"</code></td><td>What the scene does while the game is paused (<code>Time.pause()</code>, see <a href="time.html#pause">Time</a>). <code>"pause"</code>: its objects are drawn but stop (their <code>onUpdate</code>, physics, animations, particles), and so does the <code>onUpdate</code> of the scene. <code>"always"</code>: the scene keeps running, e.g. a pause menu. Another value throws an error.</td></tr>
+    <tr><td><code>navigation</code></td><td><code>false</code></td><td>The scene is a menu: its buttons are selected and clicked with the keyboard and the gamepads. See <a href="menus.html">Menus</a>.</td></tr>
+    <tr><td><code>firstFocus</code></td><td><code>null</code></td><td>In a menu, name of the button selected each time it opens.</td></tr>
+    <tr><td><code>onFocus</code></td><td><code>null</code></td><td>In a menu, called when the player selects another button: <code>onFocus(gadget, scene)</code>.</td></tr>
+    <tr><td><code>onCancel</code></td><td><code>null</code></td><td>In a menu, called on Escape or the right button of the gamepad: <code>onCancel(scene)</code>.</td></tr>
   </table>
-  <p>Each option is also a property that can be read and changed later (<code>scene.camera = otherCam</code>).</p>
+  <p>Each option is also a property that can be read and changed later (<code>scene.camera = otherCam</code>). In a menu, <code>scene.focused</code> is the selected button.</p>
   <p>A scene can contain entities, elements, particle emitters and gadgets such as buttons. Elements with a higher <code>zOrder</code> are drawn on top of the others; elements sharing the same <code>zOrder</code> are drawn in the order they were added. The sorting is done when elements are added or re-ordered, not on every frame, which is why a scene performs better than drawing entities one by one with <code>entity.draw(cam)</code>.</p>
 
   <h2>Methods</h2>
@@ -53,10 +57,10 @@ function mainLoop() {
     <tr><td><code>zOrder(element, zOrder)</code></td><td>Changes the z-order of an element already in the scene and re-sorts the scene.</td></tr>
     <tr><td><code>get(name)</code></td><td>Returns the first object of the scene whose <code>name</code> matches, or <code>null</code>.</td></tr>
     <tr><td><code>getGroup(group)</code></td><td>Returns every entity and element of the scene whose <code>group</code> matches (see <a href="entity.html#collisions">Collisions</a>), in drawing order: <code>scene.getGroup("coin").length</code> coins left.</td></tr>
-    <tr><td><code>toJSON()</code></td><td>Returns <code>{ name, camera, script, bounds, pauseMode, objects }</code>, <code>camera</code> being the name of the camera: each object with its <code>type</code>, its <code>zOrder</code> and its own <code>toJSON()</code>. Texts are skipped. Used by <a href="project.html">Project</a>.</td></tr>
+    <tr><td><code>toJSON()</code></td><td>Returns <code>{ name, camera, script, bounds, pauseMode, navigation, firstFocus, objects }</code>, <code>camera</code> being the name of the camera: each object with its <code>type</code>, its <code>zOrder</code> and its own <code>toJSON()</code>. Texts are skipped. Used by <a href="project.html">Project</a>.</td></tr>
     <tr><td><code>draw(camera)</code></td><td>Queues the scene on a camera for the current frame. Call it every frame, between <code>clear()</code> and <code>flipBuffer()</code>. Without argument, the scene is drawn in its <code>camera</code> (an error is thrown if it has none). The same scene can be drawn on several cameras.</td></tr>
   </table>
-  <p>Several scenes make several screens (menu, levels…): see <a href="project.html#screens">Changing screens</a>.</p>
+  <p>Several scenes make several screens (menu, levels…): see <a href="project.html#screens">Changing screens</a>. A scene can also be shown over another one (pause menu, dialog box, HUD): see <a href="project.html#over">Scenes over the game</a>.</p>
   <p>A <a href="element.html">GameElement</a> only triggers its <code>onCollision</code> callback while it is in at least one scene. Removing it from its last scene, or calling <code>element.destroy()</code>, turns this off.</p>
   <pre><code class="language-js">
 const player = Entity.create({ sprite, name: "player" });

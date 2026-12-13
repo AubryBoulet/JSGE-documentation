@@ -13,9 +13,10 @@
 
   <h2>What keeps working</h2>
   <p>Most old calls still work: they are converted to the new API and log a <code>[JSGE] Deprecated: …</code> warning in the console, once per kind of call. Follow the warnings to update your code at your own pace. The old forms will be removed in a future version.</p>
-  <p>Three changes are <strong>not</strong> covered by a warning, check them first:</p>
+  <p>Four changes are <strong>not</strong> covered by a warning, check them first:</p>
   <ul>
     <li><strong><code>Element</code> is now <code>GameElement</code>.</strong> There is no alias: the old name clashed with the browser’s own <code>Element</code> class. Rename it in your imports and in your <code>Element.create()</code> calls.</li>
+    <li><strong><code>path</code> and <code>onArrive</code> are now names of the entities.</strong> They belong to the <a href="path.html">paths</a>: your own properties with these names, given with <code>assigns</code>, are ignored (a warning of <code>assign</code> tells it). Rename them, for example <code>route</code>.</li>
     <li><strong>Reading <code>camera.targetFPS</code></strong> now returns the number of frames per second. It used to return the interval between frames, in milliseconds.</li>
     <li><strong>Reading <code>emitter.emissionDuration</code></strong> now returns seconds, the same unit you write. It used to return milliseconds.</li>
   </ul>

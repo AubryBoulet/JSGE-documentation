@@ -29,8 +29,8 @@ gadget.onClick = () => console.log("clicked");
     <tr><td><code>onMouseEnter(camera)</code></td><td>When the mouse enters the gadget.</td></tr>
     <tr><td><code>onMouseLeave(camera)</code></td><td>When the mouse leaves it.</td></tr>
     <tr><td><code>onMouseOver(camera)</code></td><td>On every frame while the mouse is over it.</td></tr>
-    <tr><td><code>onPress()</code></td><td>When the mouse button is pressed on the gadget.</td></tr>
-    <tr><td><code>onClick()</code></td><td>When the gadget is clicked. It receives no argument.</td></tr>
+    <tr><td><code>onPress()</code></td><td>When the mouse button is pressed on the gadget, or the confirm key in a <a href="menus.html">menu</a>.</td></tr>
+    <tr><td><code>onClick()</code></td><td>When the gadget is clicked, with the mouse or the confirm key of a menu. It receives no argument.</td></tr>
     <tr><td><code>mouseOver</code></td><td>Read-only boolean, <code>true</code> while the mouse is over the gadget.</td></tr>
   </table>
 
@@ -54,13 +54,14 @@ gadget.backgroundSlice = 16;                   // the frame keeps its 16 pixels 
   <p><code>padding</code> is the space between the edges of the gadget and its text, as in CSS: a number for every side, <code>[vertical, horizontal]</code> or <code>[top, right, bottom, left]</code>, in pixels (<code>0</code> by default). The text wraps inside the remaining area. Give at least the <code>lineWidth</code> of the border so the border does not cover the text. Reading <code>padding</code> returns <code>{top, right, bottom, left}</code>.</p>
   <p>Shadows make the drawn area larger than the gadget, but they are not part of its <code>dimensions</code> and do not react to the mouse.</p>
 
-  <h3>Hover and pressed styles</h3>
-  <p><code>hoverStyle</code> and <code>activeStyle</code> are style overrides. They are layered over the normal style while they apply, and removed automatically afterwards: there is nothing to restore in <code>onMouseLeave</code>.</p>
+  <h3 id="states">Hover, pressed and selected styles</h3>
+  <p><code>hoverStyle</code>, <code>activeStyle</code> and <code>focusStyle</code> are style overrides. They are layered over the normal style while they apply, and removed automatically afterwards: there is nothing to restore in <code>onMouseLeave</code>.</p>
   <table>
     <tr><th>Layer</th><th>Applies when</th></tr>
     <tr><td>normal style</td><td>always</td></tr>
     <tr><td><code>hoverStyle</code></td><td>the mouse is over the gadget</td></tr>
-    <tr><td><code>activeStyle</code></td><td>the mouse button is held down and the mouse is over the gadget (on top of <code>hoverStyle</code>)</td></tr>
+    <tr><td><code>focusStyle</code></td><td>the gadget is selected with the keyboard or a gamepad, in a <a href="menus.html">menu</a>. Without it (<code>null</code>, the default), the <code>hoverStyle</code> applies</td></tr>
+    <tr><td><code>activeStyle</code></td><td>the mouse button is held down and the mouse is over the gadget, or the confirm key of the menu is held (on top of the others)</td></tr>
   </table>
   <pre><code class="language-js">
 gadget.hoverStyle  = { backgroundColor: "#90e0ef", color: "white" };   // white text while hovered
@@ -93,6 +94,8 @@ button.hoverStyle = { color: "black" };   // "Play" turns black on hover, "now" 
     <tr><th>Name</th><th>Description</th></tr>
     <tr><td><code>position</code>, <code>dimensions</code></td><td><code>{x, y}</code> and <code>{width, height}</code>. Set the dimensions at creation: the text is sized from them.</td></tr>
     <tr><td><code>name</code></td><td>Name of the gadget (string or <code>null</code>), used by <code>scene.get(name)</code>.</td></tr>
+    <tr><td><code>focusable</code></td><td>Boolean, also a creation option of Button and TextArea: the gadget can be selected in a <a href="menus.html">menu</a>. <code>true</code> by default, <code>false</code> for a TextArea.</td></tr>
+    <tr><td><code>focused</code></td><td>Read-only. <code>true</code> while it is selected and highlighted in a menu.</td></tr>
     <tr><td><code>space</code></td><td><code>"world"</code> (default) or <code>"screen"</code>, also a creation option of Button and TextArea. Changing it does not convert the position. See <a href="camera.html#screen-space">Screen space</a>.</td></tr>
     <tr><td><code>draw(camera, zOrder = 0)</code></td><td>Queues the gadget on a camera for the current frame. Not needed if it is in a scene.</td></tr>
     <tr><td><code>destroy()</code></td><td>Stops the gadget from handling the mouse. Call it when you stop using a gadget, typically when you also remove it from its scene. Otherwise a gadget removed while the mouse is over it keeps receiving clicks.</td></tr>

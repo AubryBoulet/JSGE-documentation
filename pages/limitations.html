@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Known limitations – JSGE Documentation</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+  <h1>Known limitations</h1>
+  <p class="lead">What the engine does not do, or does not do well yet. These are the points on which JSGE will be improved, with what you can do in the meantime.</p>
+  <p>Read this page before choosing JSGE for a game: it is better to know a limit at the start than to meet it in the middle of a project. The list has no dates, and a line is removed when its limit is gone. You found a limit that is not here? <a href="#report">Tell us</a>.</p>
+
+  <h2 id="collisions">Collisions and physics</h2>
+  <table>
+    <tr><th>Limit</th><th>In the meantime</th></tr>
+    <tr><td>Walls and floors are boxes aligned with the axes: an entity or a turned element stops the others with its hit box, not with its drawing.</td><td>The <a href="entity.html#shapes">collision shapes</a> (turned box, circle) work for the overlaps (<code>onCollision</code>). For the ground, the cells of a <a href="tileMap.html">tile map</a> can be slopes.</td></tr>
+    <tr><td>The collision shapes are only boxes and circles: no polygon, and one shape per object.</td><td>Anchor other entities to the first one, each with its own shape (the head and the body of a boss).</td></tr>
+    <tr><td>The overlaps are tested once per frame, at the place where the entity arrives. A very fast and small object (a bullet) can jump over a thin target. The walls that block an entity do not have this problem.</td><td>Make the hit box of the bullet longer, or its speed lower than the width of the targets.</td></tr>
+    <tr><td>There is no ray nor line of sight: the engine does not tell whether an enemy sees the player behind a wall.</td><td>Test a few points between them on the <a href="tileMap.html">tile map</a>, with <code>cellAt()</code> and <code>elevationAt()</code>.</td></tr>
+  </table>
+
+  <h2 id="maps">Tile maps and pathfinding</h2>
+  <table>
+    <tr><th>Limit</th><th>In the meantime</th></tr>
+    <tr><td>The maps are made of rectangular cells seen from the side or from above: no isometric nor hexagonal map.</td><td>Nothing simple: the engine does not suit these maps yet.</td></tr>
+    <tr><td>A tile cannot be animated, flipped nor turned.</td><td>Draw the turned tiles in the tileset. For water or a torch, place animated <a href="entity.html">entities</a> over the map.</td></tr>
+    <tr><td><code>findPath()</code> and <code>flowField()</code> only know the cells of the map: they do not go around the elements nor the other entities.</td><td>Put the obstacles in a layer of the map.</td></tr>
+    <tr><td>On a very big map, a long search takes time.</td><td><code>maxNodes</code> for <code>findPath()</code>, <code>maxDistance</code> for <code>flowField()</code>, and one field shared by all the entities with the same target.</td></tr>
+    <tr><td>The files of other tools (Tiled, Aseprite, texture atlases) cannot be imported.</td><td>Use images cut in a regular grid.</td></tr>
+  </table>
+
+  <h2 id="display">Display</h2>
+  <table>
+    <tr><th>Limit</th><th>In the meantime</th></tr>
+    <tr><td>The game is drawn at the size of its cameras, then enlarged: on a high density screen (phones, 4K), texts and fine drawings are less sharp than the rest of the page.</td><td>Give bigger <code>dimensions</code> to the camera, or keep to pixel art with the <code>"pixel"</code> mode of <a href="display.html">Display</a>.</td></tr>
+    <tr><td>No shaders: the filters of a picture are made with the canvas.</td><td>The <code>postProcess</code> of a <a href="camera.html">camera</a>, with the filters and the blend modes of the canvas. Avoid reading every pixel on each frame.</td></tr>
+    <tr><td>The <a href="light.html#shadows">shadows</a> have hard edges, and many moving lights with shadows are slow.</td><td>Fixed lights cost almost nothing: keep <code>shadows</code> for them and for one or two moving lights.</td></tr>
+  </table>
+
+  <h2 id="time">Time</h2>
+  <table>
+    <tr><th>Limit</th><th>In the meantime</th></tr>
+    <tr><td>The game moves by a fixed step on each frame. On a device too slow for its <code>targetFPS</code>, the whole game runs slower instead of skipping pictures.</td><td>Test on the slowest device you aim at, with a lower <code>targetFPS</code> if needed (the speeds are in pixels per frame: adapt them).</td></tr>
+    <tr><td>The <a href="time.html">game clock</a> can be paused, but not slowed down nor speeded up (slow motion).</td><td>Change the speeds in your own code.</td></tr>
+  </table>
+
+  <h2 id="loading">Loading, texts and sounds</h2>
+  <table>
+    <tr><th>Limit</th><th>In the meantime</th></tr>
+    <tr><td><code>Project.load()</code> loads everything at once and does not give its progress.</td><td>Show a fixed loading screen in the page until its promise is resolved.</td></tr>
+    <tr><td>A project file does not load fonts.</td><td>Load them with <code>FontFace</code> before <code>Project.load()</code>.</td></tr>
+    <tr><td>No field to type a text (the name of the player), no bitmap font, and no tool to translate a game.</td><td>An HTML <code>&lt;input></code> over the canvas; your own object of texts by language.</td></tr>
+    <tr><td><a href="text.html">Texts</a> created with <code>Text.create()</code> are not saved in a project file.</td><td>Use a <a href="textArea.html">TextArea</a> without background.</td></tr>
+    <tr><td>The <a href="sound.html">sounds</a> have no position (left, right, distance) and their speed cannot be changed. The whole file is kept in memory, long music included.</td><td>Change the <code>volume</code> with the distance; keep the music files short and looped.</td></tr>
+  </table>
+
+  <h2 id="tools">Tools</h2>
+  <table>
+    <tr><th>Limit</th><th>In the meantime</th></tr>
+    <tr><td>No TypeScript types.</td><td>The code of the engine is commented: an editor such as VS Code reads its comments.</td></tr>
+    <tr><td>No tool to package a game (zip, installable page, mobile application).</td><td>A game is a folder of static files: any web host is enough.</td></tr>
+    <tr><td>The automatic tests only run in Chrome.</td><td>Try your game in the other browsers, and <a href="#report">report</a> what differs.</td></tr>
+  </table>
+
+  <h2 id="undecided">Not decided yet</h2>
+  <p>Two bigger subjects are studied, without any promise: a drawing with WebGL, faster with thousands of objects on the screen and opening the way to shaders, and the physics of rigid bodies (piles of crates, joints, bounces). JSGE draws with the 2D canvas and moves its entities itself: if your game rests on one of these two points, another engine suits it better today.</p>
+
+  <h2 id="report">Report another limit</h2>
+  <p>This list comes from the games made so far: yours will find others. Open an <a href="https://github.com/AubryBoulet/JSGE/issues">issue on GitHub</a>, even for a limit you worked around. The most useful ones say:</p>
+  <ul>
+    <li>what you wanted to do in your game,</li>
+    <li>what the engine does instead, with a few lines of code if you can,</li>
+    <li>how you got around it, if you did.</li>
+  </ul>
+  <p>Look first whether an issue already tells the same thing: a comment there shows that the need is shared, and helps to choose what to improve first.</p>
+</main>
+<script src="../assets/nav.js"></script>
+<script src="../assets/highlight.js"></script>
+</body>
+</html>

@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Path – JSGE Documentation</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+  <h1>Path</h1>
+  <p class="lead">A line placed in a scene, straight or curved, that entities follow: the rail of a moving platform, the patrol of a guard, the flight of a wave of enemies. Nothing to compute in an <code>onUpdate</code>: the path gives the way, the options of the entity say how to follow it.</p>
+  <p>A path is never drawn in the game. In the visual editor, it is drawn with the mouse and shown in green.</p>
+
+  <h2>Usage</h2>
+  <pre><code class="language-js">
+const rail = Path.create({ name: "rail", points: [{ x: 100, y: 400 }, { x: 500, y: 400 }, { x: 500, y: 150 }] });
+scene.add(rail);
+
+// A platform going there and back, half a second of rest at each end
+platform.followPath(rail, { speed: 2, mode: "pingpong", wait: 0.5 });
+
+// The same thing, as an option of the entity
+const lift = Entity.create({ sprite: plank, position: { x: 100, y: 400 }, elevation: 1,
+  path: { to: rail, speed: 2, mode: "pingpong", wait: 0.5 } });
+  </code></pre>
+  <p>Adding the path to a scene is only needed to find it with <code>scene.get("rail")</code> and to export it with the <a href="project.html">project</a>: an entity can follow a path that is in no scene.</p>
+
+  <h2 id="line">The line</h2>
+  <ul>
+    <li><strong>Points.</strong> At least 2 points <code>{x, y}</code> of the world, joined in order.</li>
+    <li><strong>Closed.</strong> With <code>closed: true</code>, the last point is joined to the first one: a circuit.</li>
+    <li><strong>Smooth.</strong> With <code>smooth: true</code>, a curve goes through all the points instead of straight lines. It needs at least 3 points to bend.</li>
+  </ul>
+  <p>To change the line, set the whole array: <code>path.points = [...]</code>. The entities already following the path keep the line it had when they started; call <code>followPath()</code> again to follow the new one.</p>
+
+  <h2 id="following">Following it</h2>
+  <p><code>entity.followPath(path, options)</code> starts the walk: the center of the hitbox of the entity goes along the line, at <code>speed</code> pixels per frame. <code>entity.stopPath()</code> stops it where it is.</p>
+  <table>
+    <tr><th>Option</th><th>Default</th><th>Description</th></tr>
+    <tr><td><code>speed</code></td><td><code>1</code></td><td>Pixels per frame, above 0, or a function <code>(entity) =&gt; speed</code> called on each update.</td></tr>
+    <tr><td><code>mode</code></td><td><code>"once"</code></td><td>What to do at the end: <code>"once"</code> stops there, <code>"loop"</code> starts again, <code>"pingpong"</code> goes back the other way. See <a href="#modes">Modes</a>.</td></tr>
+    <tr><td><code>wait</code></td><td><code>0</code></td><td>Seconds of rest at the end of each turn, with <code>"loop"</code> and <code>"pingpong"</code>. It is <a href="time.html">game time</a>: the rest stops during a pause.</td></tr>
+    <tr><td><code>relative</code></td><td><code>false</code></td><td>The line is moved to start where the entity is. See <a href="#relative">One path for a whole wave</a>.</td></tr>
+    <tr><td><code>faces</code></td><td><code>null</code></td><td>Side the sprite is drawn looking to, to turn it toward its moves. See <a href="#faces">Facing the way</a>.</td></tr>
+    <tr><td><code>onArrive</code></td><td><code>null</code></td><td>Called at the end: <code>onArrive(entity)</code>. See <a href="#arriving">Arriving</a>.</td></tr>
+  </table>
+  <p>The entity joins the path at its <strong>nearest point</strong>, not at the first one: it walks straight to it, then on to the end. Place several platforms along the same rail, and they stay spread out on it.</p>
+
+  <h3 id="modes">Modes</h3>
+  <ul>
+    <li><code>"once"</code>: the entity stops at the last point and forgets the path. On a closed path, the last point is the first one again: it stops after the way back to it.</li>
+    <li><code>"loop"</code>: round and round on a closed path. On an open one, the entity walks straight back from the last point to the first one, then starts again.</li>
+    <li><code>"pingpong"</code>: there and back along the line.</li>
+  </ul>
+
+  <h3 id="relative">One path for a whole wave</h3>
+  <p>With <code>relative: true</code>, the path gives the shape of the move, and the entity its starting place. Enemies created in different places all make the same figure, each one from where it is:</p>
+  <pre><code class="language-js">
+for (let i = 0; i &lt; 5; i++) {
+  const bat = model.clone({ position: { x: 900 + i * 60, y: 80 } });
+  bat.followPath(dive, { speed: 3, relative: true, onArrive: (bat) => bat.destroy() });
+  scene.add(bat);
+}
+  </code></pre>
+
+  <h3 id="faces">Facing the way</h3>
+  <p><code>faces</code> tells which side the picture of the sprite looks to. The engine then flips the entity (<code>flippedX</code>, <code>flippedY</code>) toward its moves, from the first one:</p>
+  <pre><code class="language-js">
+// The picture of the slime looks to the left: it is flipped when it goes to the right
+slime.followPath(patrol, { mode: "pingpong", faces: { horizontal: "left" } });
+
+// A fish seen from above, drawn looking up, on a vertical path
+fish.followPath(stream, { mode: "pingpong", faces: { vertical: "up" } });
+  </code></pre>
+  <ul>
+    <li><code>horizontal</code> is <code>"left"</code> or <code>"right"</code>, <code>vertical</code> is <code>"up"</code> or <code>"down"</code>. An axis left out is not touched: you can still flip it yourself.</li>
+    <li>On a vertical part of the line, the entity keeps the side it was looking to, and the other way round.</li>
+    <li>For an animation per direction, read <a href="entity.html#following-a-path"><code>entity.pathDirection</code></a> instead.</li>
+  </ul>
+
+  <h3 id="arriving">Arriving</h3>
+  <p><code>onArrive(entity)</code> is called at the last point in mode <code>"once"</code>, and at the end of each turn in the other modes (at each end with <code>"pingpong"</code>). Give it with the path for this walk only, or as the <code>onArrive</code> of the entity for all its walks: both are called, the one of the walk first.</p>
+  <pre><code class="language-js">
+const guard = Entity.create({ sprite, position, path: { to: patrol, mode: "pingpong", wait: 1 },
+  onArrive: (guard) => { guard.currentAnimation = "look"; } });
+
+// Another walk from onArrive: first to the door, then the patrol
+guard.followPath(toTheDoor, { onArrive: (guard) => guard.followPath(patrol, { mode: "loop" }) });
+  </code></pre>
+
+  <h2 id="ground">Walking on the ground</h2>
+  <p>An entity with a <a href="entity.html#gravity">gravity</a> follows the path on the other axis only: with <code>gravity: { y: 0.5 }</code> it goes to the x of the points, and the gravity keeps it on the ground. A patrol is then two points on both sides of the guard, whatever their height: it walks on the slopes and falls off the ledges by itself.</p>
+  <p>The obstacles still stop an entity with a <code>blockedAt</code>. It does not go around them: it keeps pushing until the way opens. Use <a href="tileMap.html#pathfinding"><code>map.findPath()</code></a> to find a way around the walls.</p>
+
+  <h2 id="platforms">Moving platforms</h2>
+  <p>An entity with an <code>elevation</code> carries along the path the entities standing on it: see <a href="entity.html#moving-platforms">Moving platforms</a>.</p>
+
+  <h2 id="project">In a project</h2>
+  <p>In a <a href="project.html">project file</a>, a path is an object of its scene, and <code>path.to</code> is its <strong>name</strong>. It is looked for in the scene of the entity first, then in the other scenes; a missing path is an error of <code>Project.load()</code>.</p>
+  <pre><code class="language-js">
+"objects": [
+  { "type": "Path", "name": "rail", "points": [{ "x": 100, "y": 400 }, { "x": 500, "y": 150 }], "smooth": true },
+  { "type": "Entity", "sprite": "plank", "position": { "x": 100, "y": 400 }, "elevation": 1, "onArrive": "ding",
+    "path": { "to": "rail", "speed": 2, "mode": "pingpong", "wait": 0.5 } }
+]
+  </code></pre>
+  <ul>
+    <li>The <code>onArrive</code> handler is written on the entity, like its other handlers, not inside <code>path</code>.</li>
+    <li>A <a href="project.html#templates">template</a> can have a <code>path</code>. An object made from it follows none with <code>"path": null</code>.</li>
+    <li>A <code>speed</code> given by a function cannot be written in JSON: it is exported as 1.</li>
+  </ul>
+
+  <h2 id="create">Path.create(options, assigns)</h2>
+  <table>
+    <tr><th>Option</th><th>Default</th><th>Description</th></tr>
+    <tr><td><code>points</code></td><td><code>[{x:0, y:0}, {x:100, y:0}]</code></td><td>Points <code>{x, y}</code> of the world the line goes through, at least 2.</td></tr>
+    <tr><td><code>closed</code></td><td><code>false</code></td><td>Join the last point to the first one.</td></tr>
+    <tr><td><code>smooth</code></td><td><code>false</code></td><td>A curve going through the points instead of straight lines.</td></tr>
+    <tr><td><code>script</code></td><td><code>null</code></td><td>Path of a script file, kept for the visual editor.</td></tr>
+    <tr><td><code>name</code></td><td><code>null</code></td><td>A name, used by <code>scene.get(name)</code> and by the entities of a project file.</td></tr>
+  </table>
+  <p><code>assigns</code>: an array of objects whose properties are copied onto the path, as for an <a href="entity.html">entity</a>.</p>
+
+  <h2>Methods</h2>
+  <table>
+    <tr><th>Method</th><th>Description</th></tr>
+    <tr><td><code>pointAt(distance)</code></td><td>The point at <code>distance</code> pixels from the start, along the line: <code>{x, y, angle}</code>, <code>angle</code> being the direction of the line there in degrees (0: right, 90: down). Beyond the ends: the nearest end, or the next turn when the path is closed.</td></tr>
+    <tr><td><code>nearest(point)</code></td><td>The point of the line the nearest to <code>{x, y}</code>: <code>{x, y, distance, gap}</code>, <code>distance</code> from the start along the line, <code>gap</code> between the two points.</td></tr>
+    <tr><td><code>clone(options, assigns)</code></td><td>A copy, added to no scene. The options replace the copied ones.</td></tr>
+    <tr><td><code>assign(objects, { overwrite = false })</code></td><td>Copies the properties of the given objects onto the path.</td></tr>
+    <tr><td><code>destroy()</code></td><td>Removes the path from its scenes. The entities following it go on.</td></tr>
+    <tr><td><code>toJSON()</code></td><td>The options of <code>Path.create()</code> describing the path. Used by <a href="project.html">Project</a>.</td></tr>
+  </table>
+  <pre><code class="language-js">
+// Coins along a path, one every 40 pixels
+for (let d = 0; d &lt;= path.length; d += 40) {
+  const { x, y } = path.pointAt(d);
+  scene.add(coin.clone({ position: { x, y } }));
+}
+  </code></pre>
+
+  <h2>Properties</h2>
+  <table>
+    <tr><th>Name</th><th>Description</th></tr>
+    <tr><td><code>points</code></td><td>The points (a copy): set the whole array to change them.</td></tr>
+    <tr><td><code>closed</code>, <code>smooth</code>, <code>name</code>, <code>script</code></td><td>The options, readable and writable.</td></tr>
+    <tr><td><code>length</code></td><td>Read-only. Length of the line in pixels, the way back to the start included when it is closed.</td></tr>
+    <tr><td><code>template</code></td><td>Read-only. Name of the <a href="project.html#templates">template</a> it was made from, or <code>null</code>.</td></tr>
+  </table>
+
+  <h2>Try it</h2>
+  <p>Three platforms share a closed, smooth rail. The lift rests half a second at each end. The slime has a gravity: it patrols on the ground and turns around by itself. The bats all follow the same dive, each one from its own place. The dotted lines are only there to show the paths.</p>
+  <div class="demo" data-title="Paths" data-width="1000" data-height="600">
+<script type="text/plain">
+import { Camera, Sprite, Scene, Entity, GameElement, Path, Time } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
+
+const canvas = document.querySelector("#gameCanvas");
+const cam = Camera.create({ canvas, position: { x: 0, y: 0 }, dimensions: { width: 1000, height: 600 }, backgroundColor: "#1d3557" });
+const scene = Scene.create({ camera: cam });
+
+// A sprite drawn with the canvas
+const draw = (width, height, paint) => {
+  const sprite = Sprite.create({ dimensions: { width, height } });
+  paint(sprite.ctx);
+  return sprite;
+};
+const box = (color, width, height) => draw(width, height, (ctx) => { ctx.fillStyle = color; ctx.fillRect(0, 0, width, height); });
+
+// The paths
+const ring = Path.create({ closed: true, smooth: true, points: [{ x: 180, y: 320 }, { x: 350, y: 200 }, { x: 520, y: 320 }, { x: 350, y: 440 }] });
+const shaft = Path.create({ points: [{ x: 720, y: 530 }, { x: 720, y: 220 }] });
+const patrol = Path.create({ points: [{ x: 120, y: 540 }, { x: 560, y: 540 }] });
+const dive = Path.create({ smooth: true, points: [{ x: 0, y: 0 }, { x: -250, y: 110 }, { x: -500, y: 0 }, { x: -750, y: 110 }, { x: -1100, y: 0 }] });
+
+// Dotted lines to see them, drawn with pointAt()
+const dots = draw(1000, 600, (ctx) => {
+  ctx.fillStyle = "rgba(92, 224, 160, 0.6)";
+  for (const path of [ring, shaft, patrol])
+    for (let d = 0; d <= path.length; d += 12) { const { x, y } = path.pointAt(d); ctx.fillRect(x - 1, y - 1, 3, 3); }
+});
+scene.add(GameElement.create({ sprite: dots }), 0);
+scene.add(GameElement.create({ sprite: box("#6a994e", 1000, 40), position: { x: 0, y: 560 }, elevation: 1 }), 0);
+scene.add(GameElement.create({ sprite: box("#6a994e", 200, 20), position: { x: 800, y: 212 }, elevation: 1 }), 0);
+
+// Three platforms on the same rail: each one joins it at its nearest point
+const plank = box("#e9c46a", 100, 14);
+for (const [x, y] of [[130, 313], [370, 200], [370, 430]])
+  scene.add(Entity.create({ sprite: plank, position: { x, y }, elevation: 1, oneWay: "top", path: { to: ring, speed: 1.5, mode: "loop" } }), 1);
+
+// The lift
+scene.add(Entity.create({ sprite: box("#f4a261", 100, 14), position: { x: 670, y: 523 }, elevation: 1, oneWay: "top",
+  path: { to: shaft, speed: 2, mode: "pingpong", wait: 0.5 } }), 1);
+
+// The slime: its picture looks to the left
+const slime = draw(36, 24, (ctx) => {
+  ctx.fillStyle = "#e76f51"; ctx.fillRect(0, 6, 36, 18); ctx.fillRect(6, 0, 24, 6);
+  ctx.fillStyle = "white"; ctx.fillRect(4, 8, 8, 8);
+});
+scene.add(Entity.create({ sprite: slime, position: { x: 300, y: 530 }, physic: true, blockedAt: 1, gravity: { y: 0.5 },
+  path: { to: patrol, speed: 1.5, mode: "pingpong", wait: 0.4, faces: { horizontal: "left" } } }), 1);
+
+// The bats: one path for all of them, destroyed at its end
+const bat = draw(28, 16, (ctx) => {
+  ctx.fillStyle = "#b8a1ff"; ctx.fillRect(10, 2, 8, 14); ctx.fillRect(0, 0, 28, 6);
+});
+function wave() {
+  for (let i = 0; i < 5; i++)
+    scene.add(Entity.create({ sprite: bat, position: { x: 1010 + i * 50, y: 30 + (i % 2) * 30 },
+      path: { to: dive, speed: 3, relative: true }, onArrive: (bat) => bat.destroy() }), 2);
+}
+wave();
+Time.every(6, wave);
+
+// Click the example, then: left / right to walk, up or space to jump
+const player = Entity.create({ sprite: box("#ffffff", 20, 28), position: { x: 60, y: 520 }, physic: true, blockedAt: 1,
+  gravity: { y: 0.6 }, maxFallSpeed: 12 });
+scene.add(player, 3);
+const keys = {};
+addEventListener("keydown", (e) => { keys[e.code] = true; e.preventDefault(); });
+addEventListener("keyup", (e) => { keys[e.code] = false; });
+cam.onUpdate = () => {
+  player.velocity = { x: (keys.ArrowRight ? 4 : 0) - (keys.ArrowLeft ? 4 : 0), y: 0 };
+  if ((keys.ArrowUp || keys.Space) && player.grounded) player.jump(13);
+};
+
+function mainLoop() {
+  cam.clear();
+  scene.draw();
+  cam.flipBuffer();
+  requestAnimationFrame(mainLoop);
+}
+mainLoop();
+</script>
+  </div>
+</main>
+<script src="../assets/nav.js"></script>
+<script src="../assets/highlight.js"></script>
+<script src="../assets/demo.js"></script>
+</body>
+</html>

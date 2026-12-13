@@ -54,6 +54,7 @@ const key = Input.pressed[0];
 if (key) Input.bind("jump", [key]);
   </code></pre>
   <p>A name is an action when it is bound, else a key: <code>isDown("jump", "ShiftLeft")</code> mixes both.</p>
+  <p>The actions <code>menuUp</code>, <code>menuDown</code>, <code>menuLeft</code>, <code>menuRight</code>, <code>menuConfirm</code> and <code>menuCancel</code> change the keys of the <a href="menus.html">menus</a>. The keys a menu uses are hidden from <code>wasPressed()</code> and <code>wasReleased()</code> during that frame.</p>
 
   <h2 id="gamepads">Gamepads</h2>
   <p>A gamepad is read like the keyboard: its buttons are names usable everywhere (<code>isDown</code>, <code>wasPressed</code>, actions). The browser only shows a gamepad to the page once one of its buttons was pressed (a privacy rule), and only to a page served over HTTPS or from <code>localhost</code>.</p>

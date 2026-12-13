@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Menus – JSGE Documentation</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+  <h1>Menus</h1>
+  <p class="lead">A title screen, options, a pause menu: with <code>navigation: true</code>, the buttons of a scene are selected and clicked with the keyboard or a gamepad. The mouse and the touch screen still work.</p>
+
+  <h2>Usage</h2>
+  <pre><code class="language-js">
+const title = Scene.create({ name: "title", camera: cam, navigation: true, firstFocus: "play",
+  onFocus: () => tick.play(),           // another button is selected: a small sound
+  onCancel: () => project.goTo("home")  // Escape, or the right button of the gamepad
+});
+title.add(Button.create({ name: "play", value: "Play", position: { x: 300, y: 200 }, onClick: () => project.goTo("level1") }));
+title.add(Button.create({ name: "options", value: "Options", position: { x: 300, y: 260 }, onClick: openOptions }));
+  </code></pre>
+  <p>The <code>onPress</code> and <code>onClick</code> of the <a href="button.html">buttons</a> are called exactly as with the mouse: an existing menu only needs the <code>navigation</code> option.</p>
+
+  <h2 id="keys">Keys</h2>
+  <table>
+    <tr><th>Action</th><th>Keys</th><th>Effect</th></tr>
+    <tr><td><code>menuUp</code>, <code>menuDown</code>, <code>menuLeft</code>, <code>menuRight</code></td><td>arrow keys, directional pad, left stick</td><td>Select the nearest button in this direction. Held, the move repeats.</td></tr>
+    <tr><td><code>menuConfirm</code></td><td>Enter, Space, bottom button of the gamepad (A, ✕)</td><td><code>onPress</code> when the key is pressed, <code>onClick</code> when it is released. Nothing is clicked if another button was selected in between.</td></tr>
+    <tr><td><code>menuCancel</code></td><td>Escape, right button of the gamepad (B, ○)</td><td>The <code>onCancel</code> of the scene.</td></tr>
+  </table>
+  <p>To choose other keys, bind an <a href="input.html#actions">action</a> with the same name. It replaces the default keys: write the ones to keep too.</p>
+  <pre><code class="language-js">
+Input.bind("menuUp", ["ArrowUp", "KeyW", "PadUp", "PadLStickUp"]);
+Input.unbind("menuUp");   // the default keys again
+  </code></pre>
+
+  <h2 id="look">Selected button</h2>
+  <p>The selected button takes its <code>focusStyle</code>, or its <code>hoverStyle</code> when it has none, and its <code>activeStyle</code> while the confirm key is held (see <a href="gadget.html#states">Hover, pressed and selected styles</a>).</p>
+  <ul>
+    <li><strong>The last device used decides.</strong> With the keys, the button under the mouse is no longer highlighted until the mouse moves. With the mouse, the button under it becomes the selected one: only one button is highlighted at a time.</li>
+    <li>When the mouse is over no button, nothing is highlighted: the first key pressed then only shows the selection again.</li>
+    <li>The buttons out of the view of the camera are left out, and so are those with <code>focusable: false</code>. A <a href="textArea.html">TextArea</a> is left out by default: <code>focusable: true</code> adds it.</li>
+    <li>When the selected button is removed from the scene, the nearest one is selected.</li>
+  </ul>
+
+  <h2 id="several">Opening and closing</h2>
+  <ul>
+    <li><strong>First button.</strong> <code>firstFocus</code> is the name of the button selected each time the menu opens, that is when its scene is drawn again. Without it, the menu starts on its top left button, and later opens on the last one selected.</li>
+    <li><strong>One menu over another.</strong> When several scenes drawn are menus (options opened over the title), only the one on top receives the keys. The one below gets its selection back afterwards. In a project, <a href="project.html#over"><code>project.openScene()</code></a> and <code>closeScene()</code> do it, and the buttons of the scenes below ignore the mouse too.</li>
+    <li><strong>Pause menu.</strong> The navigation also works while the game is <a href="time.html#pause">paused</a>. In a project: <code>project.openScene("pause", { pause: true })</code>, with <code>pauseMode: "always"</code> on the scene of the menu. Without a project, draw the scene of the menu after the one of the game.</li>
+    <li><strong>HUD.</strong> The <code>navigation</code> is off by default: the arrow keys never select the buttons of a HUD while playing. Turn it on and off with <code>scene.navigation</code>.</li>
+  </ul>
+
+  <h2 id="scripts">Keys in your scripts</h2>
+  <p>A key used by the menu is hidden from the scripts during that frame: closing a menu with Space does not make the player jump. <code>Input.wasPressed()</code> and <code>Input.wasReleased()</code> return <code>false</code> for it, <code>Input.isDown()</code> does not change.</p>
+  <p>A direction without any button is not used: your scripts can read it. In a column of buttons, left and right can thus change the value of the selected option:</p>
+  <pre><code class="language-js">
+options.onUpdate = (scene) => {
+  if (scene.focused?.name !== "volume") return;
+  if (Input.wasPressed("ArrowLeft", "PadLeft")) setVolume(volume - 0.1);
+  if (Input.wasPressed("ArrowRight", "PadRight")) setVolume(volume + 0.1);
+};
+  </code></pre>
+
+  <h2 id="limits">Sound and fullscreen with a gamepad</h2>
+  <p>Browsers allow the sound and the fullscreen after a click, a touch or a key of the keyboard; the buttons of a gamepad usually do not count. A player who only touches a gamepad may hear nothing: ask for a key or a click on the first screen. See <a href="sound.html">Sound</a> and <a href="display.html">Display</a>.</p>
+
+  <h2 id="project">In a project</h2>
+  <pre><code class="language-js">
+{ "name": "title", "camera": "main", "navigation": true, "firstFocus": "play", "onCancel": "title.back", "objects": [
+  { "type": "Button", "name": "play", "value": "Play", "onClick": "title.play", "focusStyle": { "backgroundColor": "gold" } }
+] }
+  </code></pre>
+  <p>In the visual editor, these settings are in the <i>Menu</i> group of a scene and of its buttons.</p>
+
+  <h2 id="members">Options and properties</h2>
+  <table>
+    <tr><th>Of</th><th>Name</th><th>Default</th><th>Description</th></tr>
+    <tr><td rowspan="5"><a href="scene.html">Scene</a></td><td><code>navigation</code></td><td><code>false</code></td><td>The scene is a menu.</td></tr>
+    <tr><td><code>firstFocus</code></td><td><code>null</code></td><td>Name of the button selected each time the menu opens.</td></tr>
+    <tr><td><code>onFocus</code></td><td><code>null</code></td><td>Called when the player selects another button, with the keys or the mouse: <code>onFocus(gadget, scene)</code>.</td></tr>
+    <tr><td><code>onCancel</code></td><td><code>null</code></td><td>Called when the cancel key is pressed: <code>onCancel(scene)</code>.</td></tr>
+    <tr><td><code>focused</code></td><td>–</td><td>Property only. The selected button, or <code>null</code>. Assign a button of the scene to select it (<code>onFocus</code> is not called).</td></tr>
+    <tr><td rowspan="3"><a href="gadget.html">Gadget</a></td><td><code>focusable</code></td><td><code>true</code></td><td>It can be selected (<code>false</code> by default for a TextArea).</td></tr>
+    <tr><td><code>focusStyle</code></td><td><code>null</code></td><td>Style while it is selected with the keys. <code>null</code>: the <code>hoverStyle</code>.</td></tr>
+    <tr><td><code>focused</code></td><td>–</td><td>Read-only. <code>true</code> while it is selected and highlighted.</td></tr>
+  </table>
+
+  <h2>Try it</h2>
+  <p>Click the example first, then use the arrow keys, Enter and Escape, or a gamepad. In the options, left and right change the volume.</p>
+  <div class="demo" data-title="Title screen and options" data-width="800" data-height="450">
+<script type="text/plain">
+import { Camera, Scene, Button, TextArea, Input } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
+
+const canvas = document.querySelector("#gameCanvas");
+const cam = Camera.create({ canvas, position: { x: 0, y: 0 }, dimensions: { width: 800, height: 450 }, backgroundColor: "#1d3557" });
+
+// Same look for every button
+const button = (name, value, x, y, onClick) => Button.create({
+  name, value, position: { x, y }, dimensions: { width: 220, height: 48 }, onClick,
+  font: "22px sans-serif", textAlign: "center", color: "white",
+  backgroundColor: "#457b9d", border: null, borderRadius: [10],
+  hoverStyle: { backgroundColor: "#5fa8d3" },
+  focusStyle: { backgroundColor: "#e76f51", border: { lineWidth: 3, color: "#ffd166" } },
+  activeStyle: { backgroundColor: "#9b2226" }
+});
+const label = (value, x, y, width, font) => TextArea.create({ value, position: { x, y }, dimensions: { width, height: 60 }, font, color: "white", textAlign: "center" });
+
+// The title screen
+const message = label("Arrow keys, Enter, or a gamepad", 100, 380, 600, "18px sans-serif");
+const title = Scene.create({ camera: cam, navigation: true, onFocus: (gadget) => { message.value = "Selected: " + gadget.name; } });
+title.add(label("MY GAME", 100, 40, 600, "bold 48px sans-serif"));
+title.add(message);
+title.add(button("play", "Play", 290, 140, () => { message.value = "Let's go!"; }));
+title.add(button("options", "Options", 290, 205, () => { optionsOpen = true; }));
+title.add(button("credits", "Credits", 160, 270, () => { message.value = "Made with JSGE"; }));
+title.add(button("quit", "Quit", 420, 270, () => { message.value = "See you soon"; }));
+
+// The options, drawn over it: they take the keys while they are open
+let optionsOpen = false, volume = 5;
+const close = () => { optionsOpen = false; };
+const options = Scene.create({ camera: cam, navigation: true, firstFocus: "volume", onCancel: close });
+const panel = TextArea.create({ value: "", position: { x: 220, y: 115 }, dimensions: { width: 360, height: 250 }, backgroundColor: "#14213d", border: { lineWidth: 3, color: "#ffd166" }, borderRadius: [16] });
+const setVolume = (value) => {
+  volume = Math.max(0, Math.min(10, value));
+  options.get("volume").value = "Volume  " + volume * 10 + " %";
+};
+options.add(panel);
+options.add(label("OPTIONS", 250, 130, 300, "bold 28px sans-serif"), 1);
+options.add(button("volume", "", 290, 200, () => setVolume(volume === 10 ? 0 : volume + 1)), 1);
+options.add(button("back", "Back", 290, 275, close), 1);
+setVolume(5);
+options.onUpdate = (scene) => {
+  if (scene.focused?.name !== "volume") return;
+  if (Input.wasPressed("ArrowLeft", "PadLeft", "PadLStickLeft")) setVolume(volume - 1);
+  if (Input.wasPressed("ArrowRight", "PadRight", "PadLStickRight")) setVolume(volume + 1);
+};
+
+function mainLoop() {
+  cam.clear();
+  title.draw();
+  if (optionsOpen) options.draw();
+  cam.flipBuffer();
+  requestAnimationFrame(mainLoop);
+}
+mainLoop();
+</script>
+  </div>
+</main>
+<script src="../assets/nav.js"></script>
+<script src="../assets/highlight.js"></script>
+<script src="../assets/demo.js"></script>
+</body>
+</html>

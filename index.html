@@ -21,15 +21,17 @@
     <div class="card"><h3>💥 Collisions</h3><p>Objects belong to a <code>group</code>, entities list the groups they collide with (<code>collidesWith</code>) and receive <code>onCollision</code>. Big groups use a spatial grid: thousands of objects at 60 FPS. <a href="pages/entity.html#collisions">Collisions</a></p></div>
     <div class="card"><h3>🧱 Blocking and gravity</h3><p>Terrain heights, entities blocked by walls, floors and other entities, gravity on any axis, jumps, landing and planes (bridges). One-way platforms crossed from below, moving platforms carrying the entities. <a href="pages/entity.html">Entity</a></p></div>
     <div class="card"><h3>🗺️ Tile maps</h3><p>Tilesets and maps with several layers; only the visible cells are drawn. Pathfinding around the walls, flow fields for hordes, and entities that walk the way or chase the target. <a href="pages/tileMap.html">TileMap</a></p></div>
+    <div class="card"><h3>🛤️ Paths</h3><p>Lines drawn in the scene, straight or curved, followed by the entities: patrols, moving platforms, waves of enemies. Once, in a loop or there and back, the sprite turned toward its moves. <a href="pages/path.html">Path</a></p></div>
     <div class="card"><h3>🖼️ Sprites and animations</h3><p>Sprite sheets, named animations, hitboxes per frame. <a href="pages/sprite.html">Sprite</a></p></div>
     <div class="card"><h3>📹 Cameras</h3><p>Scrolling, an entity followed with a dead zone and smoothing, nested cameras for parallax and filters, animated backgrounds. <a href="pages/camera.html">Camera</a></p></div>
-    <div class="card"><h3>🎭 Scenes</h3><p>Objects sorted by z-order, scene changes (<code>project.goTo</code>), bounds of the level. <a href="pages/scene.html">Scene</a></p></div>
+    <div class="card"><h3>🎭 Scenes</h3><p>Objects sorted by z-order, scene changes (<code>project.goTo</code>), menus and dialogs over the game (<code>project.openScene</code>), bounds of the level. <a href="pages/scene.html">Scene</a></p></div>
     <div class="card"><h3>📦 Projects</h3><p>A whole game (sprites, sounds, input actions, cameras, scenes, templates) saved to and loaded from JSON. <a href="pages/project.html">Project</a></p></div>
     <div class="card"><h3>🔊 Sounds</h3><p>Sound effects and music, played several times at once, loops, pause and resume, volumes and mute, unlocked at the first click of the player. <a href="pages/sound.html">Sound</a></p></div>
     <div class="card"><h3>🎮 Input</h3><p>Keyboard, mouse buttons, touches, wheel, gamepads, on-screen touch controls and gestures (tap, double tap, swipe) read once per frame (held, just pressed, just released), actions bound to several keys, analog sticks and vibration. <a href="pages/input.html">Input</a></p></div>
     <div class="card"><h3>🎇 Particles</h3><p>Fire, smoke, explosions, with control over speed, color, lifetime and trails. <a href="pages/particleEmitter.html">ParticleEmitter</a></p></div>
     <div class="card"><h3>💡 Lights</h3><p>Night on a camera and lights in the scenes: circles and cones, tint, gradient, soft edge, following an entity, shadows cast by the obstacles. <a href="pages/light.html">Light</a></p></div>
     <div class="card"><h3>🔤 Texts and buttons</h3><p>Texts with effects (wave, shake, blink, colors), buttons and text areas. <a href="pages/text.html">Text</a></p></div>
+    <div class="card"><h3>🕹️ Menus</h3><p>Title screens, options and pause menus used with the keyboard, a gamepad or the mouse: one option on the scene, the buttons do not change. <a href="pages/menus.html">Menus</a></p></div>
     <div class="card"><h3>🔄 Transitions</h3><p>A large library of easing functions. <a href="pages/transition.html">Transition</a></p></div>
     <div class="card"><h3>⏱️ Game clock</h3><p>Game time, timers (<code>Time.after</code>, <code>Time.every</code>) and a pause in one line: the game is drawn but stops, a pause menu scene keeps running. <a href="pages/time.html">Time</a></p></div>
     <div class="card"><h3>🖥️ Display</h3><p>The game fills the window keeping its ratio, whole scales for sharp pixel art, fullscreen on a key. <a href="pages/display.html">Display</a></p></div>
@@ -157,7 +159,7 @@ gameLoop();
     <tr><td>Later</td><td>Particle improvements</td><td>⏳ Future</td></tr>
     <tr><td>1.0</td><td>Stable version with the full feature set</td><td>⏳ Future</td></tr>
   </table>
-  <p>⚠️ JSGE is in alpha: the main features are there, but the API may still change before 1.0 (deprecated APIs log a warning before they are removed). Use it for prototypes, game jams and personal projects; it is not recommended for production yet.</p>
+  <p>⚠️ JSGE is in alpha: the main features are there, but the API may still change before 1.0 (deprecated APIs log a warning before they are removed). Use it for prototypes, game jams and personal projects; it is not recommended for production yet. The <a href="pages/limitations.html">known limitations</a> tell what is still missing.</p>
 
   <footer>Found a bug, have an idea, or a correction for this documentation? Open an <a href="https://github.com/AubryBoulet/JSGE/issues">issue</a> or a pull request.</footer>
 </main>

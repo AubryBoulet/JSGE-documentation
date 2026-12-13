@@ -98,8 +98,8 @@ const text = JSON.stringify(project, null, 2);   // calls project.toJSON()
   <ul>
     <li><strong>Sprites</strong> hold the options of <code>Sprite.load()</code>, with the <a href="animation.html#option"><code>animations</code></a> option for sprite sheets.</li>
     <li><strong>Cameras</strong> hold the options of <code>Camera.create()</code>. A child camera has <code>"parent": "cameraName"</code>.</li>
-    <li><strong>Scenes</strong> have a <code>name</code>, the name of the <code>camera</code> that draws them and the path of their <code>script</code> (kept for the visual editor, see <a href="scene.html#options">Scene options</a>), their <code>bounds</code>, and their <code>onEnter</code>, <code>onLeave</code>, <code>onUpdate</code> and <code>onLeaveBounds</code> callbacks. <code>startScene</code> names the scene the game starts with: the first scene when it is left out.</li>
-    <li><strong>Scene objects</strong> hold the options of their <code>create()</code>, plus <code>type</code> (<code>Entity</code>, <code>GameElement</code>, <code>Button</code>, <code>TextArea</code>, <code>ParticleEmitter</code>, <code>TileMap</code> or <code>Light</code>) and <code>zOrder</code>. <code>sprite</code> is a sprite name. <code>assigns</code> holds the properties added with <code>assign()</code> (JSON values only, functions are skipped). <code>script</code> is the path of the script holding the handlers of the object, kept for the visual editor like the scene script (the engine does not load it). An object made from a <a href="#templates">template</a> has <code>template</code> instead of <code>type</code>.</li>
+    <li><strong>Scenes</strong> have a <code>name</code>, the name of the <code>camera</code> that draws them and the path of their <code>script</code> (kept for the visual editor, see <a href="scene.html#options">Scene options</a>), their <code>bounds</code>, and their <code>onEnter</code>, <code>onLeave</code>, <code>onUpdate</code> and <code>onLeaveBounds</code> callbacks. A menu adds <code>navigation</code>, <code>firstFocus</code>, <code>onFocus</code> and <code>onCancel</code> (see <a href="menus.html#project">Menus</a>). <code>startScene</code> names the scene the game starts with: the first scene when it is left out.</li>
+    <li><strong>Scene objects</strong> hold the options of their <code>create()</code>, plus <code>type</code> (<code>Entity</code>, <code>GameElement</code>, <code>Button</code>, <code>TextArea</code>, <code>ParticleEmitter</code>, <code>TileMap</code>, <code>Light</code> or <code>Path</code>) and <code>zOrder</code>. <code>sprite</code> is a sprite name. <code>assigns</code> holds the properties added with <code>assign()</code> (JSON values only, functions are skipped). <code>script</code> is the path of the script holding the handlers of the object, kept for the visual editor like the scene script (the engine does not load it). An object made from a <a href="#templates">template</a> has <code>template</code> instead of <code>type</code>. The <code>path</code> of an entity gives the name of the <a href="path.html#project">Path</a> it follows: <code>{ "to": "rail", "mode": "loop" }</code>.</li>
     <li><strong>display</strong> holds the options of <a href="display.html"><code>Display.fit()</code></a>. <code>Project.load()</code> checks them but does not apply them: the game calls <code>Display.fit(canvas, project.display ?? {})</code>.</li>
     <li><strong>save</strong> (<code>{ "name": "my-game" }</code>) is written by the visual editor: the name its <code>main.js</code> gives to <a href="save.html"><code>Save.load()</code></a>. <code>Project.load()</code> ignores it.</li>
     <li><strong>Templates</strong> describe kinds of objects used in several places. See <a href="#templates">Templates</a>.</li>
@@ -130,16 +130,13 @@ const text = JSON.stringify(project, null, 2);   // calls project.toJSON()
   </ul>
 
   <h2 id="screens">Changing screens</h2>
-  <p>Each screen of the game (main menu, level 1, level 2…) is a scene. <code>project.goTo(scene)</code> makes a scene the <code>currentScene</code>, and the game loop draws the current scene: the change shows on the next frame.</p>
+  <p>Each screen of the game (main menu, level 1, level 2…) is a scene. <code>project.goTo(scene)</code> makes a scene the <code>currentScene</code>, and <code>project.draw()</code>, called on every frame, draws the current scene: the change shows on the next frame.</p>
   <pre><code class="language-js">
 const project = await Project.load("./game.json", { canvas, handlers });
 project.goTo(project.startScene);       // calls the onEnter of the start scene
 
 function mainLoop() {
-  const scene = project.currentScene;
-  scene.camera.clear();
-  scene.draw();
-  scene.camera.flipBuffer();
+  project.draw();
   requestAnimationFrame(mainLoop);
 }
 mainLoop();
@@ -149,15 +146,41 @@ project.goTo("level1");                 // by name or with the Scene object
 project.goTo("level1", { reset: true }); // restart the level from the file
   </code></pre>
   <ul>
-    <li><code>goTo()</code> calls the <code>onLeave(scene, nextScene)</code> of the current scene, then the <code>onEnter(scene, previousScene)</code> of the new one (see <a href="scene.html#options">Scene options</a>). Going to the current scene again does nothing, unless <code>reset</code> is <code>true</code>. <code>onEnter</code> may itself call <code>goTo()</code> (a splash screen that goes straight to the menu, for example).</li>
+    <li><code>goTo()</code> calls the <code>onLeave(scene, nextScene)</code> of the current scene, then the <code>onEnter(scene, previousScene)</code> of the new one (see <a href="scene.html#options">Scene options</a>). Going to the current scene again only closes the scenes <a href="#over">opened over it</a>, unless <code>reset</code> is <code>true</code>. <code>onEnter</code> may itself call <code>goTo()</code> (a splash screen that goes straight to the menu, for example).</li>
     <li>A scene keeps its state when the game leaves it: coming back to it shows its objects where they were.</li>
     <li><code>reset: true</code> rebuilds the scene from the JSON it was loaded from, as at the start of the game. The scene is replaced by a new <code>Scene</code> object with new objects (<code>project.scene(name)</code> returns the new one, and it stays the start scene if it was): get your objects again after a reset, in <code>onEnter</code> for example. The objects of the old scene are removed from it. Only the scenes made by <code>Project.load()</code> can be reset.</li>
     <li><code>currentScene</code> is <code>null</code> until the first <code>goTo()</code>.</li>
   </ul>
 
+  <h2 id="over">Scenes over the game</h2>
+  <p>A pause menu, a dialog box, the results of a level or a HUD are scenes too, shown over the current one. <code>project.openScene(scene, options)</code> opens a scene: the current scene does not change and stays drawn under it. <code>project.closeScene()</code> closes the last one opened.</p>
+  <pre><code class="language-js">
+project.openScene("pause", { pause: true });          // the game stops under the menu
+project.openScene("options", { hidePrevious: true }); // over the pause menu, hidden meanwhile
+project.closeScene();                                 // back to the pause menu
+project.closeScene();                                 // the game resumes
+
+project.openScene("hud", { modal: false });           // the buttons of the game can still be clicked
+  </code></pre>
+  <table>
+    <tr><th>Option</th><th>Default</th><th>Description</th></tr>
+    <tr><td><code>modal</code></td><td><code>true</code></td><td>The buttons and text areas of the scenes under it ignore the mouse, and their <a href="menus.html">menus</a> the keys. <code>false</code>: they still work (a HUD). The scripts under it still read the <a href="input.html">inputs</a>, unless the game is paused.</td></tr>
+    <tr><td><code>pause</code></td><td><code>false</code></td><td><a href="time.html#pause">Pauses the game</a> until the scene is closed. If the game was already paused, it stays paused afterwards. Give the scene <code>pauseMode: "always"</code>, else it stops too.</td></tr>
+    <tr><td><code>hidePrevious</code></td><td><code>false</code></td><td>The open scene just under it is not drawn until this one is closed. The current scene is always drawn.</td></tr>
+    <tr><td><code>reset</code></td><td><code>false</code></td><td>Opens the scene as new, rebuilt from the file (as with <code>goTo()</code>). Without it, the scene is as it was when it was closed.</td></tr>
+  </table>
+  <ul>
+    <li><strong>A camera of its own</strong> is the simplest: a second main camera without background color, on the same canvas. The scene is then free of the scrolling, the zoom, the night and the <a href="camera.html">effects</a> of the game.</li>
+    <li><strong>In the camera of the game</strong>, the scene is drawn last: over the night, the child cameras and every object of the game, whatever the z-orders. Give its objects <code>space: "screen"</code> if the camera moves. Its <a href="light.html">lights</a> light nothing, and its entities share the groups and the obstacles of the game.</li>
+    <li><code>openScene()</code> calls the <code>onEnter(scene, sceneUnder)</code> of the scene, <code>closeScene()</code> its <code>onLeave(scene, sceneUnder)</code>. The scene under it is not left: nothing is called for it.</li>
+    <li><code>closeScene("pause")</code> closes this scene and the ones opened over it. <code>goTo()</code> closes them all.</li>
+    <li>Opening a scene that is already open does nothing. The current scene cannot be opened, nor a scene without camera: an error is thrown.</li>
+    <li><code>project.draw()</code> does the whole frame, whatever the number of cameras: do not call <code>clear()</code>, <code>scene.draw()</code> nor <code>flipBuffer()</code> for these scenes.</li>
+  </ul>
+
   <h2 id="handlers">Callbacks</h2>
   <p>Functions cannot be stored in JSON. A callback is written as a name (<code>"onClick": "start"</code>) and the game gives the functions with the <code>handlers</code> option. A name missing from the handlers is ignored, with a warning. On export, a callback that is not in the handlers is not written, with a warning too.</p>
-  <p>The callbacks handled are <code>onUpdate</code>, <code>postProcess</code> and <code>onMouseMove</code> for cameras, <code>onEnter</code>, <code>onLeave</code>, <code>onUpdate</code> and <code>onLeaveBounds</code> for scenes, <code>onCollision</code> and <code>onUpdate</code> for elements, <code>onLand</code>, <code>onUpdate</code> and <code>onCollision</code> for entities, and <code>onClick</code>, <code>onPress</code>, <code>onMouseEnter</code>, <code>onMouseLeave</code>, <code>onMouseOver</code> for buttons and text areas.</p>
+  <p>The callbacks handled are <code>onUpdate</code>, <code>postProcess</code> and <code>onMouseMove</code> for cameras, <code>onEnter</code>, <code>onLeave</code>, <code>onUpdate</code>, <code>onLeaveBounds</code>, <code>onFocus</code> and <code>onCancel</code> for scenes, <code>onCollision</code> and <code>onUpdate</code> for elements, <code>onLand</code>, <code>onArrive</code>, <code>onUpdate</code> and <code>onCollision</code> for entities, and <code>onClick</code>, <code>onPress</code>, <code>onMouseEnter</code>, <code>onMouseLeave</code>, <code>onMouseOver</code> for buttons and text areas.</p>
 
   <h2>Image paths</h2>
   <p>Image and sound paths (sprite and <a href="sound.html">sound</a> <code>src</code>, camera and button <code>backgroundImage</code>) are relative to the JSON file, like in CSS. A project in <code>levels/level1.json</code> with <code>"src": "../assets/hero.png"</code> loads <code>assets/hero.png</code>, wherever the page is. Full URLs and <code>data:</code> URLs are kept as they are.</p>
@@ -179,6 +202,10 @@ project.goTo("level1", { reset: true }); // restart the level from the file
     <tr><td><code>startScene</code></td><td>The scene the game starts with: the one named in the file, else the first scene (<code>null</code> without scenes).</td></tr>
     <tr><td><code>goTo(scene, { reset })</code></td><td>Makes a scene (or the scene with this name) the current scene. Returns it. See <a href="#screens">Changing screens</a>.</td></tr>
     <tr><td><code>currentScene</code></td><td>The current scene, set by <code>goTo()</code> (<code>null</code> before).</td></tr>
+    <tr><td><code>openScene(scene, { modal, pause, hidePrevious, reset })</code></td><td>Opens a scene over the current one. Returns it. See <a href="#over">Scenes over the game</a>.</td></tr>
+    <tr><td><code>closeScene(scene)</code></td><td>Closes an open scene (default: the last one opened) and the ones over it. Returns <code>false</code> if it was not open.</td></tr>
+    <tr><td><code>openScenes</code></td><td>The scenes opened over the current one, from the bottom to the top (a copy).</td></tr>
+    <tr><td><code>draw()</code></td><td>Draws one frame: the current scene, then the open ones. Call it on every frame. Returns <code>false</code> if there was no new frame to draw yet (see the <code>targetFPS</code> of the <a href="camera.html">cameras</a>).</td></tr>
     <tr><td><code>fromTemplate(name, options, assigns)</code></td><td>Creates an object from a template, added to no scene. See <a href="#templates">Templates</a>.</td></tr>
     <tr><td><code>templates</code>, <code>template(name)</code></td><td>Copies of the templates (JSON), or of the template with this name (<code>null</code> if none).</td></tr>
     <tr><td><code>handlers</code>, <code>baseUrl</code>, <code>defaults</code></td><td>Same as the options.</td></tr>
@@ -262,6 +289,83 @@ function mainLoop() {
   cam.clear();
   scene.draw();                     // in its own camera
   cam.flipBuffer();
+  requestAnimationFrame(mainLoop);
+}
+mainLoop();
+</script>
+  </div>
+  <h3>A pause menu</h3>
+  <p>Click the example first. <kbd>P</kbd> or the button opens the menu over the game, in its own camera; its options are opened over it. Escape goes back.</p>
+  <div class="demo" data-title="Scenes over the game" data-width="800" data-height="450">
+<script type="text/plain">
+import { Project, Input, Sprite, Entity } from "https://cdn.jsdelivr.net/gh/AubryBoulet/JSGE@main/JSGE/jsge.js";
+
+const look = {
+  dimensions: { width: 220, height: 44 }, font: "20px sans-serif", textAlign: "center", color: "white",
+  backgroundColor: "#457b9d", border: null, borderRadius: [10],
+  hoverStyle: { backgroundColor: "#5fa8d3" }, focusStyle: { backgroundColor: "#e76f51" }
+};
+const button = (name, value, y, onClick) => ({ type: "Button", name, value, position: { x: 290, y }, onClick, zOrder: 1, ...look });
+const panel = { type: "TextArea", value: "", position: { x: 240, y: 90 }, dimensions: { width: 320, height: 270 }, backgroundColor: "#14213d",
+  border: { lineWidth: 3, color: "#ffd166" }, borderRadius: [16] };
+const title = (value) => ({ type: "TextArea", value, position: { x: 250, y: 100 }, dimensions: { width: 300, height: 50 }, zOrder: 1,
+  font: "bold 26px sans-serif", color: "#ffd166", textAlign: "center" });
+
+const json = {
+  format: "jsge", version: 1, startScene: "game",
+  cameras: [
+    { name: "main", dimensions: { width: 800, height: 450 }, backgroundColor: "#1d3557" },
+    { name: "ui", dimensions: { width: 800, height: 450 } }   // no background: the game is seen under it
+  ],
+  scenes: [
+    { name: "game", camera: "main", onUpdate: "game.update", objects: [
+      { type: "Button", name: "pause", value: "Pause (P)", position: { x: 20, y: 20 }, onClick: "game.pause", ...look, dimensions: { width: 130, height: 40 } }
+    ] },
+    { name: "pause", camera: "ui", pauseMode: "always", navigation: true, firstFocus: "resume", onCancel: "menu.close", objects: [
+      panel, title("PAUSE"), button("resume", "Resume", 160, "menu.close"), button("options", "Options", 220, "menu.options"), button("restart", "Restart", 280, "menu.restart")
+    ] },
+    { name: "options", camera: "ui", pauseMode: "always", navigation: true, onCancel: "menu.close", objects: [
+      panel, title("OPTIONS"), button("color", "Change the color", 190, "menu.color"), button("back", "Back", 250, "menu.close")
+    ] }
+  ]
+};
+
+const pauseGame = () => project.openScene("pause", { pause: true });
+let ball, speed;
+const start = () => {
+  ball.position = { x: 380, y: 200 };
+  speed = { x: 4, y: 3 };
+};
+const handlers = {
+  "game.update": () => {
+    if (Input.wasPressed("KeyP")) pauseGame();
+    const { x, y } = ball.position;
+    if (x < 0 || x > 760) speed.x = -speed.x;
+    if (y < 0 || y > 410) speed.y = -speed.y;
+    ball.position = { x: x + speed.x, y: y + speed.y };
+  },
+  "game.pause": pauseGame,
+  "menu.close": () => project.closeScene(),                                  // the menu on top
+  "menu.options": () => project.openScene("options", { hidePrevious: true }), // hides the pause menu meanwhile
+  "menu.restart": () => { project.closeScene(); start(); },
+  "menu.color": () => { project.cameras[0].backgroundColor = `hsl(${Math.random() * 360}, 35%, 25%)`; }
+};
+
+const canvas = document.querySelector("#gameCanvas");
+const project = await Project.load(json, { canvas, handlers });
+
+const sprite = Sprite.create({ dimensions: { width: 40, height: 40 } });
+sprite.ctx.fillStyle = "#ffd166";
+sprite.ctx.beginPath();
+sprite.ctx.arc(20, 20, 20, 0, Math.PI * 2);
+sprite.ctx.fill();
+ball = Entity.create({ sprite });
+project.scene("game").add(ball);
+start();
+project.goTo(project.startScene);
+
+function mainLoop() {
+  project.draw();
   requestAnimationFrame(mainLoop);
 }
 mainLoop();

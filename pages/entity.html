@@ -36,6 +36,8 @@ const player = Entity.create({
     <tr><td><code>gravity</code></td><td><code>null</code></td><td>Pull on one axis in pixels per frame², with <code>physic</code>: <code>{y: 0.5}</code> downward, <code>{y: -0.5}</code> upward, <code>{x: ±0.5}</code> sideways. See <a href="#gravity">Gravity</a>.</td></tr>
     <tr><td><code>maxFallSpeed</code></td><td><code>null</code></td><td>Highest fall speed in pixels per frame. <code>null</code>: no limit.</td></tr>
     <tr><td><code>onLand</code></td><td><code>null</code></td><td>Called once when the entity lands: <code>onLand(entity, speed)</code>, <code>speed</code> being the fall speed at the impact.</td></tr>
+    <tr><td><code>path</code></td><td><code>null</code></td><td>Follow a <a href="path.html">Path</a> of the scene: <code>{to, speed, mode, wait, relative, faces, onArrive}</code>, the same as <code>followPath()</code>. See <a href="#following-a-path">Following a path</a>.</td></tr>
+    <tr><td><code>onArrive</code></td><td><code>null</code></td><td>Called at the end of the ways the entity follows: <code>onArrive(entity)</code>. See <a href="#following-a-path">Following a path</a>.</td></tr>
     <tr><td><code>onUpdate</code></td><td><code>null</code></td><td>Behaviour of the entity, called at the start of each update: <code>onUpdate(entity)</code>. See <a href="#behaviour">Behaviour</a>.</td></tr>
     <tr><td><code>group</code></td><td><code>null</code></td><td>Kind of object, a string such as <code>"slime"</code> or <code>"coin"</code>. See <a href="#collisions">Collisions</a>.</td></tr>
     <tr><td><code>collidesWith</code></td><td><code>[]</code></td><td>Groups of the entities and elements this entity collides with, e.g. <code>["slime", "coin"]</code>. Needs <code>physic</code>. See <a href="#collisions">Collisions</a>.</td></tr>
@@ -55,7 +57,7 @@ const player = Entity.create({
     <tr><td><code>script</code></td><td><code>null</code></td><td>Path of the script holding the handlers of the entity (<code>"scripts/slime.js"</code>), kept for the visual editor and exported. See <a href="project.html#templates">Templates</a>.</td></tr>
     <tr><td><code>name</code></td><td><code>null</code></td><td>A name, used by <code>scene.get(name)</code>.</td></tr>
   </table>
-  <p><code>Entity.create(options, assigns)</code> also accepts an array of objects as second argument. Their properties and methods are copied onto the entity (hit points, a <code>takeDamage()</code> function…). An existing property is never overwritten, a warning is logged instead. <code>entity.assign(assigns, { overwrite: true })</code> does the same later and can overwrite.</p>
+  <p><code>Entity.create(options, assigns)</code> also accepts an array of objects as second argument. Their properties and methods are copied onto the entity (hit points, a <code>takeDamage()</code> function…). An existing property is never overwritten, a warning is logged instead: the names of the options, methods and properties of this page are reserved, <code>path</code> and <code>onArrive</code> included. <code>entity.assign(assigns, { overwrite: true })</code> does the same later and can overwrite.</p>
   <pre><code class="language-js">
 const block = Entity.create({ sprite }, [{
   life: 3,
@@ -626,6 +628,7 @@ const lift = Entity.create({ sprite: liftSprite, position: { x: 300, y: 400 }, e
 cloud.elevation = null; cloud.carries = false; cloud.opacity = 0.3;
   </code></pre>
   <ul>
+    <li>To make a platform follow a rail there and back, or around a circuit, draw a <a href="path.html">Path</a> instead of changing its velocity: <code>lift.followPath(rail, { mode: "pingpong", wait: 0.5 })</code>.</li>
     <li><code>carries: false</code> (option or property) keeps the platform blocking but stops carrying: it slides under its riders.</li>
     <li>The carrying needs the riders to have a gravity, as they must stand on the platform. In a game seen from above, without gravity, move the entities yourself in the <code>onUpdate</code> of the platform (for example the entities whose hit box is on a raft).</li>
     <li>An anchored entity is never carried: it follows its parent only.</li>
@@ -701,7 +704,12 @@ mainLoop();
   </div>
 
   <h2 id="following-a-path">Following a path</h2>
-  <p><code>entity.followPath(path, { speed, onArrive })</code> makes an entity walk along a way: the center of its hitbox goes from point to point at <code>speed</code> pixels per frame. The way usually comes from <a href="tileMap.html#pathfinding"><code>map.findPath()</code></a>, but any array of points <code>{x, y}</code> of the world works (a patrol, a way drawn by the player…). Once the last point is reached, the way is dropped and <code>onArrive(entity)</code> is called.</p>
+  <p><code>entity.followPath(path, { speed, faces, onArrive })</code> makes an entity walk along a way: the center of its hitbox goes from point to point at <code>speed</code> pixels per frame. The way is either:</p>
+  <ul>
+    <li>an array of points <code>{x, y}</code> of the world, usually from <a href="tileMap.html#pathfinding"><code>map.findPath()</code></a>, or any other (a way drawn by the player…);</li>
+    <li>a <a href="path.html">Path</a>, a line placed in the scene (a patrol, the rail of a platform, the flight of a wave of enemies), with more options: <code>mode</code> (once, loop, there and back), <code>wait</code> and <code>relative</code>. The <code>path</code> option of the entity does the same: <code>path: { to: rail, speed: 2, mode: "pingpong" }</code>.</li>
+  </ul>
+  <p>Once the last point is reached, the way is dropped and <code>onArrive(entity)</code> is called: the one given with the way, then the <code>onArrive</code> of the entity itself, called for all its ways.</p>
   <p><code>speed</code> is a number, or a function <code>(entity) =&gt; speed</code> called on each update: one set of options then serves entities of different speeds (an assign <code>speed</code>, see <code>Entity.create(options, assigns)</code>), and a change of the speed during the game (a slowing potion) applies at once. While the function gives no number above 0, the entity does not move.</p>
   <pre><code class="language-js">
 enemy.followPath(map.findPath(enemy, player), { speed: 2, onArrive: (e) => e.attack() });
@@ -711,13 +719,14 @@ enemy.followPath(null);   // or enemy.stopPath(): stops where it is, onArrive is
 // The speed of each enemy, read on each update
 enemy.followPath(map.findPath(enemy, player), { speed: (e) => e.speed });
   </code></pre>
+  <p><code>faces</code> turns the sprite toward its moves: <code>{ horizontal: "left" }</code> tells that the picture looks to the left, and the engine sets <code>flippedX</code> when the entity goes to the right. <code>vertical</code> (<code>"up"</code> or <code>"down"</code>) does the same with <code>flippedY</code>. An axis left out is not changed. See <a href="path.html#faces">Facing the way</a>.</p>
   <ul>
     <li>While it follows a way, the moves of <code>velocity</code> are replaced. The <a href="#gravity">gravity</a> still applies and the obstacles still stop the entity: check <code>blocked</code>, or ask for a new way.</li>
     <li>A way is computed once: to chase a moving target, ask for a new one every few frames, not on every frame.</li>
-    <li><code>followedPath</code> returns the points left to walk (a copy), <code>null</code> when the entity follows no way.</li>
+    <li><code>followedPath</code> returns the points left to walk (a copy), <code>null</code> when the entity follows no way. On a <a href="path.html">Path</a>: the points left until the end of this turn.</li>
     <li>An <a href="#anchoring">anchored</a> entity ignores its way while it follows its parent. A <a href="#cloning">clone</a> does not follow the way of the original.</li>
   </ul>
-  <p><code>pathDirection</code> is the direction of the walk, a unit vector <code>{x, y}</code> toward the point the entity aimed at during its last update, to choose the animation. It stays the same when an obstacle stops the entity, and is <code>null</code> when it follows no way (arrived, stopped, or before its first update):</p>
+  <p><code>pathDirection</code> is the direction of the walk, a unit vector <code>{x, y}</code> toward the point the entity aimed at during its last update, to choose the animation. It stays the same when an obstacle stops the entity, and is <code>null</code> when it follows no way (arrived, stopped, or before its first update) or waits at the end of a path:</p>
   <pre><code class="language-js">
 const d = enemy.pathDirection;
 if (d) enemy.currentAnimation = Math.abs(d.x) > Math.abs(d.y) ? (d.x > 0 ? "right" : "left") : (d.y > 0 ? "down" : "up");
@@ -785,7 +794,7 @@ mainLoop();
   </div>
 
   <h2 id="following-a-field">Following a flow field</h2>
-  <p><code>entity.followField(field, { speed, onArrive })</code> makes an entity chase the target of a <a href="tileMap.html#flow-field">flow field</a>: the same field serves a whole horde. The center of its hitbox goes toward the farthest of the next cells it can reach in a straight line (its hitbox does not catch the corners), at <code>speed</code> pixels per frame, a number or a function as with <code>followPath()</code>.</p>
+  <p><code>entity.followField(field, { speed, faces, onArrive })</code> makes an entity chase the target of a <a href="tileMap.html#flow-field">flow field</a>: the same field serves a whole horde. The center of its hitbox goes toward the farthest of the next cells it can reach in a straight line (its hitbox does not catch the corners), at <code>speed</code> pixels per frame, a number or a function as with <code>followPath()</code>. <code>faces</code> and the <code>onArrive</code> of the entity work the same way too.</p>
   <pre><code class="language-js">
 const field = map.flowField(player);
 for (const enemy of scene.getGroup("enemies"))
@@ -818,8 +827,8 @@ enemy.followField(null);   // or enemy.stopPath()
     <tr><td><code>assign(objects, { overwrite = false })</code></td><td>Copies the properties of the given objects onto the entity.</td></tr>
     <tr><td><code>jump(force)</code></td><td>Throws the entity against its gravity: <code>fallSpeed</code> becomes <code>-force</code>. See <a href="#gravity">Gravity</a>.</td></tr>
     <tr><td><code>dropThrough()</code></td><td>Goes down through the one-way platforms the entity stands on: they stop blocking it until it no longer touches them. Returns <code>true</code> when it touches one. See <a href="#one-way">One-way platforms</a>.</td></tr>
-    <tr><td><code>followPath(path, { speed = 1, onArrive })</code></td><td>Walks along an array of points <code>{x, y}</code>, usually from <a href="tileMap.html#pathfinding"><code>map.findPath()</code></a>. <code>speed</code>: a number or a function <code>(entity) =&gt; speed</code>. <code>null</code> stops. See <a href="#following-a-path">Following a path</a>.</td></tr>
-    <tr><td><code>followField(field, { speed = 1, onArrive })</code></td><td>Chases the target of a <a href="tileMap.html#flow-field">flow field</a>. <code>null</code> stops. See <a href="#following-a-field">Following a flow field</a>.</td></tr>
+    <tr><td><code>followPath(path, { speed = 1, faces, onArrive, mode, wait, relative })</code></td><td>Walks along a <a href="path.html">Path</a>, or an array of points <code>{x, y}</code>, usually from <a href="tileMap.html#pathfinding"><code>map.findPath()</code></a> (<code>mode</code>, <code>wait</code> and <code>relative</code> are for a Path only). <code>speed</code>: a number or a function <code>(entity) =&gt; speed</code>. <code>null</code> stops. See <a href="#following-a-path">Following a path</a>.</td></tr>
+    <tr><td><code>followField(field, { speed = 1, faces, onArrive })</code></td><td>Chases the target of a <a href="tileMap.html#flow-field">flow field</a>. <code>null</code> stops. See <a href="#following-a-field">Following a flow field</a>.</td></tr>
     <tr><td><code>stopPath()</code></td><td>Stops following the way or the flow field, without calling <code>onArrive</code>.</td></tr>
     <tr><td><code>restartAnimation()</code></td><td>Plays the current animation again from its first picture.</td></tr>
     <tr><td><code>resetAcceleration()</code></td><td>Restarts the <code>acceleration</code> ramp from zero.</td></tr>
@@ -852,11 +861,13 @@ enemy.followField(null);   // or enemy.stopPath()
     <tr><td><code>fallSpeed</code></td><td>Current speed along the gravity in pixels per frame: above 0 falling, below 0 jumping.</td></tr>
     <tr><td><code>grounded</code></td><td>Read-only. <code>true</code> when the entity stands on an obstacle on the gravity side.</td></tr>
     <tr><td><code>onLand</code></td><td>Landing callback <code>(entity, speed)</code>, or <code>null</code>.</td></tr>
+    <tr><td><code>onArrive</code></td><td>Callback <code>(entity)</code> of the end of the ways it follows, or <code>null</code>. See <a href="#following-a-path">Following a path</a>.</td></tr>
     <tr><td><code>onUpdate</code></td><td>Behaviour callback <code>(entity)</code>, or <code>null</code>. See <a href="#behaviour">Behaviour</a>.</td></tr>
     <tr><td><code>group</code>, <code>collidesWith</code>, <code>onCollision</code></td><td>See <a href="#collisions">Collisions</a>. <code>collidesWith</code> returns a copy: assign a new array to change it.</td></tr>
     <tr><td><code>shape</code></td><td><code>"box"</code>, <code>"fixedBox"</code> or <code>"circle"</code>. See <a href="#shapes">Collision shapes</a>.</td></tr>
     <tr><td><code>collisionShape</code></td><td>Read-only, a new object on each read: the collision shape in world coordinates, <code>{type: "box", points}</code> (the 4 corners <code>{x, y}</code>, clockwise from the top left one before the rotation) or <code>{type: "circle", x, y, radius}</code>.</td></tr>
     <tr><td><code>physics</code></td><td>Deprecated. The list of collisions registered with <code>addColisionWithEntity()</code>, as <code>{entity, onCollision}</code> objects.</td></tr>
+    <tr><td><code>path</code></td><td>The <a href="path.html">Path</a> followed with its options, <code>{to, speed, mode, wait, relative, faces, onArrive}</code>, or <code>null</code> (none, arrived, or a way that is not a Path). Assign an object with <code>to</code> to follow a path, <code>null</code> to stop.</td></tr>
     <tr><td><code>followedPath</code></td><td>Read-only. Points left on the way followed (a copy), or <code>null</code> (also with <code>followField()</code>). See <a href="#following-a-path">Following a path</a>.</td></tr>
     <tr><td><code>pathDirection</code></td><td>Read-only. Unit vector <code>{x, y}</code> of the walk along the way or the flow field during the last update, for the animations, or <code>null</code>.</td></tr>
     <tr><td><code>flippedX</code>, <code>flippedY</code></td><td>Booleans: mirror the entity horizontally or vertically.</td></tr>
@@ -879,7 +890,7 @@ const boss = slime.clone({ scale: 2, name: "boss" }, [{ life: 10 }]);  // assign
 scene.add(copy);
   </code></pre>
   <ul>
-    <li>Copied: the options of the entity (the sprite is shared, not copied), its name, its callbacks (<code>onUpdate</code>, <code>onLand</code>) and its state, the properties added with <code>assigns</code>.</li>
+    <li>Copied: the options of the entity (the sprite is shared, not copied), its name, its callbacks (<code>onUpdate</code>, <code>onLand</code>, <code>onArrive</code>) and its state, the properties added with <code>assigns</code>.</li>
     <li>The state is copied deeply: plain objects and arrays are new ones, so changing the copy never changes the original. Functions, entities, sprites and other objects of a class are kept as they are: <code>slime.target = player</code> still targets the same player.</li>
     <li>The copy starts afresh: fall speed 0, nothing blocked, acceleration ramp from zero, current animation from its first picture.</li>
     <li>The <code>group</code>, <code>collidesWith</code> and <code>onCollision</code> are copied: the copy collides like the original. The collisions registered with the deprecated <code>addColisionWithEntity</code> are not copied.</li>
