@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inside a JSGEE project – JSGE Documentation</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+  <h1>Inside a JSGEE project</h1>
+  <p class="lead">What the visual editor writes in the folder of your game, where your code goes, how the two are linked, and which files to put online.</p>
+  <p><a href="https://bobybobe.itch.io/jsgee">JSGEE</a> is the visual editor of JSGE, free for Windows and Linux. This page is about the files of a project. To learn the windows of the editor, press <strong>F1</strong> in any of them: the help opens on the part about that window.</p>
+
+  <h2 id="files">The folder</h2>
+  <p>A game is a plain folder. It has no build step and runs on any web server, without the editor.</p>
+  <pre><code>
+my-game/
+├── project.json     sprites, sounds, inputs, cameras, scenes, templates
+├── scripts/         your code
+│   └── game.js
+├── assets/          images and sounds
+├── index.html       the page of the game       (written by JSGEE)
+├── main.js          loads and starts the game  (written by JSGEE)
+├── jsge/            copy of the engine         (written by JSGEE)
+└── editor.json      folders of the editor tree (written by JSGEE)
+  </code></pre>
+  <table>
+    <tr><th>File</th><th>Change it by hand?</th></tr>
+    <tr><td><code>scripts/</code></td><td><strong>Yes</strong>, in the code window of JSGEE or in your own editor. The preview reloads when a script is saved.</td></tr>
+    <tr><td><code>assets/</code></td><td><strong>Yes.</strong> An image or a sound chosen outside the project is copied here. The paths start from the project folder: <code>assets/hero.png</code>.</td></tr>
+    <tr><td><code>project.json</code></td><td><strong>With care.</strong> It is the file described in <a href="project.html">Project</a>. Save in JSGEE before changing it elsewhere: if the editor has unsaved changes, its next save replaces yours.</td></tr>
+    <tr><td><code>index.html</code>, <code>main.js</code></td><td><strong>No</strong>, they are written again each time you save the project. To write your own, see <a href="#main">below</a>.</td></tr>
+    <tr><td><code>jsge/</code></td><td><strong>No.</strong> Each game keeps its own copy of the engine, so it goes on working when a new version comes out. When JSGEE has another version, it asks whether to update the copy.</td></tr>
+    <tr><td><code>editor.json</code></td><td><strong>No.</strong> Only the editor uses it, the game never reads it.</td></tr>
+  </table>
+
+  <h2 id="scripts">Scripts and handlers</h2>
+  <p>A JSON file cannot hold functions. An event of <code>project.json</code> is therefore a text, <code>"file.function"</code>: the name of a script, then one of the functions it exports. Such a function is called a <strong>handler</strong>.</p>
+  <pre><code class="language-js">
+// project.json
+{ "name": "game", "camera": "main", "script": "scripts/game.js", "onUpdate": "game.update", "objects": [] }
+
+// scripts/game.js
+export function update(scene) { /* called on every frame while the scene is shown */ }
+  </code></pre>
+  <p>In JSGEE, the <strong>+</strong> of an event field does it all: it creates the function in the right script, with its arguments, and writes its name in the project.</p>
+  <ul>
+    <li><strong>The scene, template or object names its script</strong> in its <code>script</code> field. Only the scripts named this way are loaded by <code>main.js</code> and can give handlers.</li>
+    <li><strong>Two of these scripts cannot have the same file name</strong>, even in different folders: their handlers would have the same names.</li>
+    <li><strong>The functions must be exported.</strong> The others stay private to the script.</li>
+    <li><strong>A script can import another one</strong>, for the code they share: <code>import { addCoin } from "./common.js";</code>. A file that is only imported needs no <code>script</code> field.</li>
+    <li><strong>Import the engine by its name</strong>: <code>import { Input, Time } from "jsge";</code>. <code>index.html</code> links this name to the copy in <code>jsge/</code>. With the CDN address, the game would load a second engine, which knows nothing of the first one.</li>
+  </ul>
+
+  <h2 id="init">Getting your objects</h2>
+  <p>A script may export <code>init(project)</code>. It is called once, when everything is loaded and before the first scene is shown. Keep the <a href="project.html">project</a> it receives: it leads to all the rest.</p>
+  <pre><code class="language-js">
+let project, hero;
+
+export function init(loaded) {
+  project = loaded;                  // sprites, sounds and scenes are ready
+}
+
+export function enter(scene) {       // onEnter of the scene: "game.enter"
+  hero = scene.get("hero");          // an object, by its name
+  const coins = scene.getGroup("coin").length;
+}
+  </code></pre>
+  <table>
+    <tr><th>To get</th><th>Write</th></tr>
+    <tr><td>A sprite, a sound, a camera, a scene</td><td><code>project.sprite("tiles")</code>, <code>project.sound("coin")</code>, <code>project.camera("main")</code>, <code>project.scene("level")</code></td></tr>
+    <tr><td>An object of the scene shown</td><td><code>project.currentScene.get("hero")</code></td></tr>
+    <tr><td>The object an event is about</td><td>The first argument of the handler: <code>patrol(slime)</code>, <code>pickUp(coin, hero)</code></td></tr>
+  </table>
+  <p>Look for the objects of a scene in its <code>onEnter</code> rather than in <code>init</code>: when a level starts again with <code>project.goTo("level", { reset: true })</code>, its objects are new ones, and the variables filled in <code>init</code> would still hold the old ones.</p>
+
+  <h2 id="templates">One script per kind of object</h2>
+  <p>A coin, an enemy or a bullet is best made as a <a href="project.html#templates">template</a> with its own script. All its copies share the same functions, and the first argument tells which one is concerned. What differs from one to the other goes in its <code>assigns</code>, read as its own properties.</p>
+  <pre><code class="language-js">
+// project.json: the template, and an object of a scene made from it
+{ "name": "coin", "type": "Entity", "sprite": "coin", "script": "scripts/coin.js",
+  "physic": true, "collidesWith": ["player"], "onCollision": "coin.pickUp",
+  "assigns": { "value": 1 } }
+
+{ "template": "coin", "name": "bigCoin", "position": { "x": 400, "y": 80 }, "assigns": { "value": 10 } }
+  </code></pre>
+  <pre><code class="language-js">
+// scripts/coin.js
+import { Save } from "jsge";
+
+let project;
+let total = 0;
+
+export function init(loaded) {
+  project = loaded;
+}
+
+export function pickUp(coin, player) {
+  total += coin.value;                       // 1, or 10 for bigCoin
+  Save.best("coins", total);                 // keeps the record
+  coin.destroy();
+}
+
+// Called by another script: a coin that was not placed in the editor
+export function dropCoin(x, y) {
+  project.currentScene.add(project.fromTemplate("coin", { position: { x, y } }));
+}
+  </code></pre>
+
+  <h2 id="main">What main.js does</h2>
+  <p>You do not need to read it to make a game, but knowing the order helps to understand when your code runs:</p>
+  <ol>
+    <li>it imports the scripts of the project: the code written outside the functions runs now;</li>
+    <li>it reads the saved data, with <a href="save.html"><code>Save.load()</code></a>;</li>
+    <li>it loads <code>project.json</code> with <a href="project.html"><code>Project.load()</code></a>, and gives it the handlers;</li>
+    <li>it fits the game to the window, with <a href="display.html"><code>Display.fit()</code></a>;</li>
+    <li>it calls the <code>init(project)</code> of each script;</li>
+    <li>it shows the start scene, whose <code>onEnter</code> is called;</li>
+    <li>it calls <code>project.draw()</code> on every frame.</li>
+  </ol>
+  <p>So <code>Save.get()</code> works from <code>init</code> on, but not in the code outside the functions, which runs before the saved data is read.</p>
+  <p><strong>To write your own</strong> <code>main.js</code> or <code>index.html</code>, remove the <code>Generated by JSGEE</code> comment at its top: JSGEE leaves a file without it as it is. It is then up to you to import the new scripts in <code>main.js</code>. Delete your file and save the project to get the generated one back.</p>
+
+  <h2 id="publish">Publishing the game</h2>
+  <p>Save the project, then put the folder online as it is: there is nothing to compile.</p>
+  <ul>
+    <li><strong>What to send</strong>: everything except <code>editor.json</code>, which is useless to the players. Keep the <code>LICENSE</code> file of <code>jsge/</code>.</li>
+    <li><strong>On itch.io</strong>: make a zip with <code>index.html</code> at its root (not in a subfolder), choose an HTML project, send the zip and tick that it is played in the browser.</li>
+    <li><strong>On a static host</strong> (Netlify, GitHub Pages…): send the folder. The paths are relative, so the game also works in a subfolder of a site.</li>
+    <li><strong>Check the case of the file names</strong>: <code>Hero.png</code> and <code>hero.png</code> are the same file on Windows, but not on most servers.</li>
+    <li><strong>Give the saves a name</strong> in the <em>Game</em> settings (<code>saveName</code>) before publishing. Without it they take the name of the project folder, and changing the name later makes the players start from empty saves.</li>
+  </ul>
+  <p>To try the game outside the editor, start a web server in the folder (<code>npx serve</code>) and open the address it gives. Opening <code>index.html</code> with a double click does not work: browsers refuse to load ES modules from a <code>file://</code> page.</p>
+  <p>Your game is yours, and you can sell it. The engine is under the <a href="https://www.mozilla.org/MPL/2.0/">Mozilla Public License 2.0</a>: tell the players where to find its source (<a href="https://github.com/AubryBoulet/JSGE">github.com/AubryBoulet/JSGE</a>) and, if you changed its files, make your version available to them.</p>
+
+  <h2 id="problems">When something does not work</h2>
+  <table>
+    <tr><th>What you see</th><th>Where to look</th></tr>
+    <tr><td>A handler is red in JSGEE, or the console says it is missing</td><td>The function is not exported, was renamed, or no scene, template or object has its file in its <code>script</code> field.</td></tr>
+    <tr><td>It works in the preview but not in the published game</td><td>The project was not saved after the last changes (the preview also shows the unsaved ones), or the case of a file name is wrong.</td></tr>
+    <tr><td>The objects no longer react after a restart</td><td>The script still holds the objects from before the <code>reset</code>: get them in <code>onEnter</code>.</td></tr>
+    <tr><td>A blank page</td><td>The page was opened from <code>file://</code>, or a script has an error: open the console of the browser (F12).</td></tr>
+  </table>
+
+  <h2 id="learn">Projects to read</h2>
+  <p>The <strong>Examples…</strong> button of JSGEE opens a copy that you can change freely: <em>Hello</em> (a bouncing ball, the smallest project), <em>Fox Run</em> (a platformer level) and <em>War Dog</em> (a complete game of seven levels). The <a href="https://github.com/AubryBoulet/JSGE/tree/main/exemples/war-dog">files of War Dog</a> can also be read on GitHub, next to <a href="https://war-dog.netlify.app/">the game itself</a>.</p>
+
+  <footer>Something is missing or wrong on this page? Open an <a href="https://github.com/AubryBoulet/JSGE/issues">issue</a>.</footer>
+</main>
+<script src="../assets/nav.js"></script>
+<script src="../assets/highlight.js"></script>
+</body>
+</html>

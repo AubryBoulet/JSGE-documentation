@@ -5,6 +5,7 @@
     ["Getting started", [
       ["Home", "index.html"],
       ["My first game with JSGE", "pages/first-game.html"],
+      ["Inside a JSGEE project", "pages/jsgee-project.html"],
       ["Migrating to create()", "pages/migration.html"],
       ["Known limitations", "pages/limitations.html"]]],
     ["Classes", [
